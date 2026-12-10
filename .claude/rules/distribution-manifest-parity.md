@@ -29,6 +29,5 @@ exist → silent failures (no error, just missing functionality).
 ```
 
 ## Related
-- PR #572 (introduced .cmd/.ps1 but missed distribute.py)
-- PR #672 (fix)
+- A past change introduced .cmd/.ps1 but missed distribute.py; a later fix added it
 - `binary-distribution.md`, `go-binary-architecture.md`

@@ -784,7 +784,7 @@ class PackageCommand(Command):
         else:
             for platform_name in platforms_to_build:
                 # Initialize so the `executable_path is None` checks below are safe even if
-                # _build_executable() raises before assigning (UnboundLocalError, PR #320 bug 1).
+                # _build_executable() raises before assigning (UnboundLocalError).
                 executable_path = None
                 # Build credential process
                 console.print(f"[cyan]Building credential process for {platform_name}...[/cyan]")
@@ -1467,7 +1467,7 @@ class PackageCommand(Command):
         Network + Go 1.23+ are required on the PACKAGING (admin) machine only — end users
         never download the collector. Skips gracefully when Go is missing or too old.
 
-        Restores behavior dropped during the Go rewrite (PR #338), which removed this
+        Restores behavior dropped during the Go rewrite, which removed this
         method and its call site as collateral damage of the build-path restructure.
         """
         import re

@@ -7,10 +7,10 @@ Status: Accepted · Date: 2026-07-07
 The per-user IAM policy granted `bedrock:InvokeModel*` on `foundation-model/*`
 and `inference-profile/*`, restricted only by region — a user with valid STS
 credentials could invoke any enabled model, including non-Anthropic ones,
-regardless of `managed-settings.json` model locks (`REVIEW.md:23-32` finding
+regardless of `managed-settings.json` model locks (`HARDENING_REVIEW.md:23-32` finding
 #1). Option (a) from that finding — a template parameter narrowing resources
 to Anthropic ARNs, as the apps-gateway task role already does — was
-implemented in lane A (`81982b2`, merged `7f58bb1`).
+implemented in `81982b2` (merged `7f58bb1`).
 
 ## Decision
 
@@ -34,7 +34,7 @@ model family.
   opaque (random IDs, no model name), so they cannot safely be included in the
   Anthropic-only branch.
 - **Rely on the apps gateway for model entitlements.** Not a substitute:
-  valid only for gateway adopters (option (b) in `REVIEW.md:29-32`); this
+  valid only for gateway adopters (option (b) in `HARDENING_REVIEW.md:29-32`); this
   parameter hardens the credential-process path itself. See ADR-0003.
 
 ## Consequences & optimizations
@@ -51,5 +51,5 @@ model family.
 
 - Commit `81982b2` (merge `7f58bb1`).
 - `deployment/infrastructure/bedrock-auth-okta.yaml:54-65`, `:78`, `:110-132`.
-- `REVIEW.md:23-32`; gateway task-role precedent `claude-apps-gateway.yaml`
+- `HARDENING_REVIEW.md:23-32`; gateway task-role precedent `claude-apps-gateway.yaml`
   (`d6cae33`: "scoped to anthropic.* models").

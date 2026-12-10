@@ -1,5 +1,5 @@
 # ABOUTME: Tests that the otel-helper.cmd wrapper correctly dispatches to .exe then .ps1 fallback
-# ABOUTME: Regression coverage for the AV-bypass fallback chain (PRs #572, #580, #672)
+# ABOUTME: Regression coverage for the AV-bypass fallback chain
 
 """Regression tests for the Windows otel-helper .cmd/.ps1 dispatch chain.
 
@@ -12,8 +12,8 @@ The .cmd wrapper tries the Go .exe first; if the binary is missing or AV-blocked
 4. The .ps1 script handles missing config gracefully (empty JSON, not crash)
 
 Bugs prevented:
-- #567: Windows binary blocked by AV — users got no output at all
-- #572: PowerShell fallback introduced but dispatch chain untested
+- Windows binary blocked by AV — users got no output at all
+- PowerShell fallback introduced but dispatch chain untested
 """
 
 import json

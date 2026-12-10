@@ -270,7 +270,7 @@ class TestCommandExitCodesAndJson:
 
 
 # ---------------------------------------------------------------------------
-# Lifecycle warnings + --propose (R14 / E-S2)
+# Lifecycle warnings + --propose
 # ---------------------------------------------------------------------------
 
 from datetime import datetime, timezone  # noqa: E402
@@ -282,7 +282,7 @@ from governed_inference_platform.catalog_check import (  # noqa: E402
     render_overlay_json,
 )
 
-# R14 §1.1 live-verified examples (us-east-1, 2026-07-08):
+# Live-verified examples (us-east-1, 2026-07-08):
 # sonnet-4 hits provider-set premium pricing on 2026-07-14; opus-4-1 went
 # Legacy on 2026-07-08. Both are catalog models.
 SONNET_4_LEGACY_SUMMARY = {
@@ -311,7 +311,7 @@ OPUS_4_1_LEGACY_SUMMARY = {
     },
 }
 
-# R14 §1.1: publicExtendedAccessTime is optional even for LEGACY models
+# publicExtendedAccessTime is optional even for LEGACY models
 # (pre-Feb-2026 policy / provider discretion) — like claude-3-sonnet live.
 LEGACY_NO_PREMIUM_SUMMARY = {
     "modelId": "anthropic.claude-opus-4-1-20250805-v1:0",
@@ -336,7 +336,7 @@ def _replace_summary(fm, summary):
 
 
 class TestLifecycleDateParsing:
-    """parse_foundation_model_summaries surfaces the three lifecycle dates (R14 §1.1)."""
+    """parse_foundation_model_summaries surfaces the three lifecycle dates."""
 
     def test_dates_extracted_for_legacy_model(self):
         parsed = parse_foundation_model_summaries([SONNET_4_LEGACY_SUMMARY])
@@ -365,7 +365,7 @@ class TestLifecycleWarnings:
     """collect_lifecycle_warnings joins live LEGACY status onto catalog models."""
 
     def test_sonnet_4_premium_imminent(self):
-        """R14 real case: sonnet-4 premium starts 2026-07-14 (5 days out at NOW)."""
+        """Real case: sonnet-4 premium starts 2026-07-14 (5 days out at NOW)."""
         fm, profiles = make_live_fixtures()
         _replace_summary(fm, SONNET_4_LEGACY_SUMMARY)
         report = build_report_from_fixtures(fm, profiles)
@@ -382,7 +382,7 @@ class TestLifecycleWarnings:
         assert report.in_sync
 
     def test_opus_4_1_legacy_today(self):
-        """R14 real case: opus-4-1 entered Legacy 2026-07-08; premium is >30d out."""
+        """Real case: opus-4-1 entered Legacy 2026-07-08; premium is >30d out."""
         fm, _profiles = make_live_fixtures()
         _replace_summary(fm, OPUS_4_1_LEGACY_SUMMARY)
         catalog = extract_catalog(CLAUDE_MODELS)
@@ -412,7 +412,7 @@ class TestLifecycleWarnings:
         assert any("inference FAILS after 2026-10-14" in m for m in warnings[0]["messages"])
 
     def test_missing_premium_date_tolerated(self):
-        """publicExtendedAccessTime is optional (R14 §1.1) — parser must not require it."""
+        """publicExtendedAccessTime is optional — parser must not require it."""
         fm, _profiles = make_live_fixtures()
         _replace_summary(fm, LEGACY_NO_PREMIUM_SUMMARY)
         catalog = extract_catalog(CLAUDE_MODELS)

@@ -22,7 +22,7 @@ import (
 // the id_token expires in ~1h, the steady state for an active user is
 // "valid AWS creds + expired id_token" — so the quota API was never called,
 // printQuotaWarning()/printQuotaBlocked() never fired, and the user blew
-// past quota silently. PRs #655/#657/#658 fixed the warning *display* but
+// past quota silently. Earlier fixes corrected the warning *display*, but
 // all of it sits downstream of a successful quota.Check() that never ran.
 //
 // The fix mirrors the getMonitoringToken() handler: when the cached id_token

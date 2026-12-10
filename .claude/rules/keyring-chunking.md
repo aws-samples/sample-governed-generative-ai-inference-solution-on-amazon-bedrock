@@ -23,6 +23,3 @@ else:
 # ❌ Wrong - will fail with large tokens
 keyring.set_password(service, key, large_token)  # Fails if >1280 bytes
 ```
-
-## Related Issues
-#348, #381, #427, #453

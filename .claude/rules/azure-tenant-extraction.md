@@ -14,6 +14,3 @@ f"AzureTenantId={profile.distribution_idp_domain}"
 # ✅ Correct - extracts tenant GUID
 f"AzureTenantId={_extract_azure_tenant_id(profile.distribution_idp_domain)}"
 ```
-
-## Related Issues
-#351, #52, #53

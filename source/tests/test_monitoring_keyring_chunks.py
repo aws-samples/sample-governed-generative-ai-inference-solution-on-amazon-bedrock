@@ -1,10 +1,10 @@
-# ABOUTME: Tests for the Windows chunked monitoring-token keyring storage (#427 fix)
-# ABOUTME: Regression coverage for scouturier's PR #429 finding #3 (recoverable orphan chunks)
+# ABOUTME: Tests for the Windows chunked monitoring-token keyring storage
+# ABOUTME: Regression coverage for recoverable orphan chunks
 """Tests for Windows monitoring-token chunk hygiene on save and clear.
 
-PR #429 added a chunked Windows keyring format for the monitoring id_token
-({profile}-monitoring-1..N + {profile}-monitoring-meta) to fix #427. scouturier's
-review (finding #3) showed the cleanup paths trust meta.count, so:
+An earlier change added a chunked Windows keyring format for the monitoring id_token
+({profile}-monitoring-1..N + {profile}-monitoring-meta). A review of that
+change showed the cleanup paths trust meta.count, so:
 
   - SAVE of a shorter token leaves higher-index chunks from a prior larger token
     behind (a recoverable plaintext tail), and

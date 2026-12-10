@@ -1,11 +1,11 @@
 # ABOUTME: Tests that SO_REUSEADDR on the OAuth port-lock socket is guarded to non-Windows
-# ABOUTME: On Windows SO_REUSEADDR lets a 2nd active listener bind the same port (defeats #428 lock)
+# ABOUTME: On Windows SO_REUSEADDR lets a 2nd active listener bind the same port (defeats the port lock)
 """SO_REUSEADDR must be set on POSIX but NOT on Windows.
 
-PR #429 (merged) added SO_REUSEADDR to the port-lock socket to fix a macOS/Linux
+An earlier change added SO_REUSEADDR to the port-lock socket to fix a macOS/Linux
 TIME_WAIT regression, but applied it unconditionally. On Windows SO_REUSEADDR before
 bind() lets a SECOND active listener bind the SAME port, which defeats the
-inter-process port lock (#428) and can reintroduce the cold-start double-browser bug.
+inter-process port lock and can reintroduce the cold-start double-browser bug.
 
 These tests pin the platform-conditional behavior at both bind sites:
 run() and authenticate_for_monitoring().

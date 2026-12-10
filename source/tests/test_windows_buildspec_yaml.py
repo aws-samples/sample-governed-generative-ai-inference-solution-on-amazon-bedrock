@@ -4,7 +4,7 @@
 """Regression test for the Windows CodeBuild buildspec YAML bug.
 
 The buildspecs are embedded as literal block scalars (``BuildSpec: |``) inside
-``codebuild-windows.yaml``. A ``post_build`` command added by #472 was an
+``codebuild-windows.yaml``. A ``post_build`` command added by an earlier change was an
 unquoted YAML scalar containing both a colon-space (``"FATAL: ..."``) and
 PowerShell flow-mapping braces (``{ ... }``). CodeBuild's buildspec parser read
 it as a YAML mapping instead of a string and failed every Windows build in

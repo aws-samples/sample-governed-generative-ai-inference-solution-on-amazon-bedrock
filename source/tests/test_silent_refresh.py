@@ -1,4 +1,4 @@
-# ABOUTME: Tests for OIDC id_token caching and silent credential refresh (issue #153)
+# ABOUTME: Tests for OIDC id_token caching and silent credential refresh
 # ABOUTME: Verifies that expired AWS credentials can be refreshed without browser popup
 """Tests for silent credential refresh using cached OIDC id_token."""
 
@@ -224,7 +224,7 @@ class TestSilentRefresh:
 
 
 class TestQuotaBeforeSTSOnSilentRefresh:
-    """Regression tests for #761: quota must be enforced BEFORE the STS
+    """Regression tests: quota must be enforced BEFORE the STS
     exchange on the silent-refresh path, so an over-quota user never mints
     or caches fresh credentials."""
 
@@ -254,7 +254,7 @@ class TestQuotaBeforeSTSOnSilentRefresh:
 
             assert result == 1
             mock_blocked.assert_called_once()
-            # The heart of #761: no STS exchange, no cached credentials, no browser
+            # The heart of the fix: no STS exchange, no cached credentials, no browser
             mock_get_creds.assert_not_called()
             mock_save.assert_not_called()
             mock_browser.assert_not_called()

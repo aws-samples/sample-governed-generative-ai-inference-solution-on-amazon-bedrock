@@ -102,8 +102,9 @@ poetry run gip init [options]
 - Sets up monitoring options
 - Prompts for monitoring mode (central collector on ECS Fargate, or sidecar collector running locally on each developer's machine)
 - Configures quota monitoring:
-  - Monthly token limit per user
-  - Daily token limit with burst buffer (auto-calculated from monthly)
+  - Limit type: a budget in US dollars per user (the default) or a token count
+  - Cost-based: monthly and daily budget per user
+  - Token-based: monthly token limit per user, and a daily token limit with burst buffer (auto-calculated from monthly)
   - Enforcement modes (alert vs block) for daily and monthly limits
   - Quota re-check interval (how often to verify quota with cached credentials)
 - When the profile has server-side metering and quota monitoring enabled, asks whether to adopt an existing invocation-logging configuration (`metering_adopt_existing_config`; default No, or the current value on a re-run; see [Adopting an existing logging configuration](QUOTA_MONITORING.md#adopting-an-existing-logging-configuration))
@@ -1446,7 +1447,7 @@ credential-process --version   # → credential-process v2.5.0-beta.91 (62a232f)
 
 The list of Claude models, CRIS inference profiles, and their region routing is
 **hardcoded** in this repository (`source/governed_inference_platform/models.py`,
-see REVIEW.md finding #13). When AWS launches a new Claude model or expands CRIS
+see HARDENING_REVIEW.md finding #13). When AWS launches a new Claude model or expands CRIS
 routing, the catalog in your installed release does not know about it until the
 repo is updated.
 
@@ -1486,7 +1487,7 @@ poetry run gip models check --json
 **Honest limitation:** this command only *detects* drift — it cannot fix it.
 Adding a new model still requires a repo update, because tier preferences
 (`MODEL_TIER_PREFERENCES`), pricing families, and display names in `models.py`
-are curated by hand (REVIEW.md finding #13). Full dynamic catalog discovery at
+are curated by hand (HARDENING_REVIEW.md finding #13). Full dynamic catalog discovery at
 runtime is future work; run `python scripts/validate_bedrock_regions.py` or
 `gip models check` on a schedule in your own CI for the same comparison.
 

@@ -1,4 +1,4 @@
-# ABOUTME: Unit tests for managed-settings.json deployment feature (#538)
+# ABOUTME: Unit tests for managed-settings.json deployment feature
 # ABOUTME: Tests Profile backward compat, filename selection, and installer script logic
 
 """Tests for managed-settings deployment in the package command."""

@@ -1,0 +1,1 @@
+../assets/docs/BLOG_COMPANION.md

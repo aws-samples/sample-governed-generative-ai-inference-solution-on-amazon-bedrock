@@ -1,5 +1,7 @@
 # Quick Start Guide
 
+> **[Arrived from the AWS blog post? Read this first.](assets/docs/BLOG_COMPANION.md)** It lists where the post and this repository differ, and what to do about each difference.
+
 Complete deployment walkthrough for IT administrators standing up the Governed Inference Platform on Amazon Bedrock **using the interactive wizard** (the credential-process path). One deployment powers internal products built on the AWS SDK, Claude Desktop (Cowork), and the CLI coding harnesses your developers choose — with SSO, budgets, attribution, and model governance enforced below the app layer.
 
 > **Deploying Claude Code or Claude Desktop only?** The [Claude apps gateway](assets/docs/APPS_GATEWAY.md) is the recommended path — use the exact AWS Samples CDK pinned in `vendor/aws-samples/anthropic-on-aws/UPSTREAM.json` (run `scripts/fetch-claude-apps-gateway.sh` to materialize it). Use this wizard walkthrough when you need IAM Identity Center, internal AWS SDK apps, or other harnesses (OpenCode, Codex CLI, Pi, Aider).
@@ -53,14 +55,16 @@ uname -m
 This guide covers the **AWS infrastructure** side of the deployment. It assumes you have already configured your identity provider (IdP). **You must complete your IdP setup before running `gip init`** — the wizard will ask for your provider domain and client ID, and will fail without them.
 
 
-| Your IdP | Setup guide |
-|---|---|
-| **Okta** | [Okta Setup Guide](assets/docs/providers/okta-setup.md) |
-| **Microsoft Entra ID (Azure AD)** | [Microsoft Entra ID Setup Guide](assets/docs/providers/microsoft-entra-id-setup.md) |
-| **Auth0** | [Auth0 Setup Guide](assets/docs/providers/auth0-setup.md) |
-| **Google** | [Google Setup Guide](assets/docs/providers/google-oidc-setup.md) |
-| **AWS Cognito User Pool** | [Cognito User Pool Setup Guide](assets/docs/providers/cognito-user-pool-setup.md) |
-| **PingFederate, Keycloak, ForgeRock, or other generic OIDC** | [Generic OIDC Setup Guide](assets/docs/providers/generic-oidc-setup.md) |
+| Your IdP | Setup guide | Live-tested |
+|---|---|---|
+| **Amazon Cognito User Pool** (reference provider) | [Cognito User Pool Setup Guide](assets/docs/providers/cognito-user-pool-setup.md) | Yes (2026-08-14): LV-10 and LV-11 |
+| **Okta** | [Okta Setup Guide](assets/docs/providers/okta-setup.md) | No |
+| **Microsoft Entra ID (Azure AD)** | [Microsoft Entra ID Setup Guide](assets/docs/providers/microsoft-entra-id-setup.md) | No |
+| **Auth0** | [Auth0 Setup Guide](assets/docs/providers/auth0-setup.md) | No |
+| **Google** | [Google Setup Guide](assets/docs/providers/google-oidc-setup.md) | No |
+| **PingFederate, Keycloak, ForgeRock, or other generic OIDC** | [Generic OIDC Setup Guide](assets/docs/providers/generic-oidc-setup.md) | Partial: the generic OIDC path, with a Cognito user pool as the provider (LV-18) |
+
+"Live-tested" names a run recorded in [LIVE_VALIDATION.md](assets/docs/LIVE_VALIDATION.md#status). A provider marked No has no entry there: test sign-in with your own tenant before a pilot.
 
 Each guide walks through creating the application, setting the redirect URI to `http://localhost:8400/callback`, enabling PKCE, and noting the two values you will need here: your **provider domain** and **client ID**. For the full specification of what the platform consumes from tokens (which claims drive attribution, quotas, and dashboards — and what breaks without them), see the [IdP Requirements Contract](assets/docs/providers/README.md).
 
@@ -171,9 +175,9 @@ gip init
 │   │       ├── Enable analytics? (Athena + S3 data lake)
 │   │       └── Enable quota monitoring?
 │   │           └── Yes
-│   │               ├── Monthly token limit (millions)
-│   │               ├── Burst buffer % (5-25)
-│   │               ├── Custom daily limit (optional)
+│   │               ├── How do you want to limit usage?
+│   │               │   ├── Cost-based (default) → monthly budget (USD) + daily budget (USD, 0 = no daily cap)
+│   │               │   └── Token-based → monthly token limit (millions) + burst buffer % (5-25) + custom daily limit (optional)
 │   │               ├── Daily enforcement: alert / block
 │   │               ├── Monthly enforcement: alert / block
 │   │               └── Quota re-check interval (minutes)
@@ -262,7 +266,7 @@ Choose whether developers will authenticate through an OIDC identity provider to
 | **Yes** (default) | You have Okta, Azure AD, Auth0, or Cognito User Pool — full per-user attribution and quota enforcement |
 | **No** | Analytics-only deployment, or developers already have IAM/role access to Bedrock |
 
-> **Note:** AWS IAM Identity Center is fully supported — select **AWS IAM Identity Center** in the wizard's authentication step. Identity comes from the `AWSReservedSSO_*` role session name and quota enforcement works via SigV4. See the [IAM Identity Center setup guide](assets/docs/providers/iam-identity-center-setup.md).
+> **Note:** AWS IAM Identity Center is supported — select **AWS IAM Identity Center** in the wizard's authentication step. Identity comes from the `AWSReservedSSO_*` role session name and quota enforcement works via SigV4. See the [IAM Identity Center setup guide](assets/docs/providers/iam-identity-center-setup.md). IAM Identity Center has no run in [LIVE_VALIDATION.md](assets/docs/LIVE_VALIDATION.md) (not live-tested).
 
 ---
 
@@ -272,12 +276,12 @@ Choose whether developers will authenticate through an OIDC identity provider to
 
 Enter the domain of your identity provider — the base URL without `https://`:
 
-| Provider | Example value |
-|---|---|
-| Okta | `company.okta.com` |
-| Microsoft Entra ID | `login.microsoftonline.com/{your-tenant-id}/v2.0` |
-| Auth0 | `company.auth0.com` |
-| Cognito User Pool | `my-app.auth.us-east-1.amazoncognito.com` |
+| Provider | Example value | Live-tested |
+|---|---|---|
+| Cognito User Pool | `my-app.auth.us-east-1.amazoncognito.com` | Yes (2026-08-14) |
+| Okta | `company.okta.com` | No |
+| Microsoft Entra ID | `login.microsoftonline.com/{your-tenant-id}/v2.0` | No |
+| Auth0 | `company.auth0.com` | No |
 
 The wizard auto-detects the provider type from the domain for the four known providers above. If it detects Cognito, it will also ask for your **User Pool ID** (case-sensitive, format: `us-east-1_XXXXXXXXX`).
 
@@ -466,9 +470,26 @@ You can enable this later by re-running `gip init` and `gip deploy analytics`.
 
 **Q: `Enable quota monitoring?`**
 
-Enforces per-user monthly and daily token limits. Sends SNS alerts at 80%, 90%, and 100% of limits. Can block credential issuance when limits are exceeded.
+Limits each user's monthly usage, by estimated cost in US dollars (the default) or by token count, with an optional daily limit. Sends SNS alerts at 80%, 90%, and 100% of limits. Can block credential issuance when limits are exceeded.
 
-If **Yes**, the wizard asks:
+With OIDC sign-in, the wizard then asks the questions below; at present it asks them after a **No** as well. With IAM Identity Center sign-in, the question reads `Enable quota enforcement?` and the wizard asks none of the questions in the rest of this section.
+
+**Q: `How do you want to limit usage?`**
+
+| Choice | What it limits |
+|---|---|
+| **Cost-based ($ budget per user) [recommended]** | A budget in US dollars per user. This is the default. Costs are estimates from published on-demand Amazon Bedrock rates; use AWS Cost Explorer for billed cost. |
+| **Token-based (raw token count per user)** | A raw token count per user, which includes cache reads. |
+
+With **Cost-based**, the wizard asks:
+
+**Q: `Monthly budget per user (USD):`**
+Default: `50`.
+
+**Q: `Daily budget per user (USD, 0 for no daily cap):`**
+Default: `0` (no daily cap).
+
+With **Token-based**, it asks instead:
 
 **Q: `Monthly token limit per user (in millions):`**
 Default: `225` (= 225,000,000 tokens/month). Adjust based on your team's expected usage.
@@ -481,6 +502,8 @@ Daily limit = (monthly ÷ 30) × (1 + buffer%). The buffer allows for legitimate
 
 **Q: `Custom daily limit:`**
 Press Enter to accept the calculated value, or enter a specific number.
+
+Both choices continue with:
 
 **Q: `Daily limit enforcement:` and `Monthly limit enforcement:`**
 
@@ -496,6 +519,9 @@ How often quota is re-checked when credentials are cached.
 - `0` = check every request (adds ~200ms latency, strictest enforcement)
 - `30` = every 30 minutes (default — good balance)
 - `60` = hourly (minimal impact, 1-hour enforcement gap)
+
+**Q: `Enable sidecar bypass detection (CloudWatch metrics + SNS alerts)?`**
+Asked only with sidecar monitoring. Default: **No**. Quota usage is measured from the telemetry each user's local collector sends, so usage is not counted while a user's collector is stopped. This opt-in control compares CloudTrail records of Amazon Bedrock calls with the reported telemetry and flags users who call Amazon Bedrock without a running collector. See [Sidecar Bypass Detection](assets/docs/QUOTA_MONITORING.md#sidecar-bypass-detection).
 
 ---
 
@@ -572,7 +598,7 @@ Routes Bedrock requests across multiple AWS regions within a geography for highe
 |---|---|---|
 | **US** (`us.`) | US East, US West | Yes — Claude 3.7+ only available via cross-region |
 | **EU** (`eu.`) | EU regions | For EU data residency compliance |
-| **APAC** (`ap.`) | Asia Pacific regions | For APAC deployments |
+| **APAC** (`apac.`) | Asia Pacific regions | For APAC deployments |
 | **Global** (`global.`) | All regions worldwide | Maximum throughput |
 
 > **Important:** Claude models 3.7 and newer require cross-region inference. Direct single-region invocation is only available for older models.

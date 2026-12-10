@@ -14,7 +14,7 @@ AWS SDK credential chain, `credential_process` included
 now the generated Codex config used Mantle, which every governed policy denies
 (ADR-0022), and `RestrictToAnthropicModels=true` admits only `anthropic.*`.
 
-Axiom A4 (ADR-0012) says no endpoint reachable by governed credentials may be
+The design principle of ADR-0012 Decision 5 says no endpoint reachable by governed credentials may be
 invisible to metering. The GPT-6 Sol model card lists invocation logs as
 supported on bedrock-runtime
 (<https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-openai-gpt-6-sol.html>,
@@ -54,7 +54,7 @@ caller's assumed-role ARN, `inputTokenCount`, `cacheReadInputTokenCount`,
 - **Flip `RestrictToAnthropicModels=false`.** Rejected: admits every model and
   opaque application inference profiles, not just OpenAI on Runtime.
 - **Lift the Mantle deny for Codex.** Rejected: Mantle usage is invisible to
-  metering (ADR-0022, A4).
+  metering (ADR-0022; ADR-0012 Decision 5).
 - **Make `requirements.toml` the model control.** Rejected. ChatGPT's managed
   configuration can enforce `model_provider` and a `model_catalog_json`
   (<https://learn.chatgpt.com/docs/config-file/config-reference>, requirements

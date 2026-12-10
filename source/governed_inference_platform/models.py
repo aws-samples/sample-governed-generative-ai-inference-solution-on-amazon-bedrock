@@ -1274,7 +1274,7 @@ CLAUDE_MODELS: dict[str, ClaudeModel] = {k: _build_model(v) for k, v in _CLAUDE_
 # The repo catalog (codegen via `gip models check --propose`) is the system of
 # record. The `extra_models` field in a profile JSON is a deliberately minimal
 # additive overlay so an admin can expose a just-launched model in minutes
-# without waiting for a release. Restricted semantics (R14 §2.2):
+# without waiting for a release. Restricted semantics:
 #   - additive only: entries may never override a catalog key, base model ID,
 #     or CRIS profile model ID — violations fail validation loudly;
 #   - excluded from MODEL_TIER_PREFERENCES (no silent fallback into an

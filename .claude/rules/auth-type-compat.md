@@ -22,11 +22,8 @@ if profile.auth_type == "oidc":  # KeyError if auth_type doesn't exist
 
 ## IDC as First-Class Path
 
-IDC is now fully supported (not "coming soon"). When adding features:
+IDC is supported (not "coming soon"). When adding features:
 - IDC has no JWT — use SigV4 for API auth, STS identity for attribution
 - IDC usernames come from IAM ARN session name (may not contain `@`)
 - IDC has quota support via SigV4-signed requests to API Gateway
 - IDC has OTEL attribution via `GetCallerIdentity` → ARN parsing
-
-## Related Issues
-#285, #287, #288, #304, #337, #430, #454, #456

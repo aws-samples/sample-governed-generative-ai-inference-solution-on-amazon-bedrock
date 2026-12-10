@@ -41,7 +41,7 @@ print(json.dumps(credentials))  # only JSON on stdout
 
 Quota check happens AFTER auth (id_token in hand) but BEFORE the STS
 exchange — an over-quota user must never mint or cache fresh AWS
-credentials (#761):
+credentials:
 - If quota blocks → exit non-zero (credential-process contract: no JSON = failure)
 - If quota warns → print warning to stderr, still output credentials
 - Quota check uses the same token (OIDC: Bearer, IDC: SigV4)

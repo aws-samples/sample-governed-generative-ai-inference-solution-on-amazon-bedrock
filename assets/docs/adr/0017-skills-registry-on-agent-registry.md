@@ -1,7 +1,6 @@
 # 0017 — Governed skills registry on AWS Agent Registry
 
 Status: Accepted; Desktop delivery portion superseded by [ADR-0035](0035-mirror-upstream-claude-apps-gateway.md) · 2026-07-09
-Research: an internal research memo, an internal research memo
 
 ## Context
 
@@ -29,8 +28,8 @@ new Desktop delivery follows ADR-0035. The registry is provisioned by a Lambda c
 (`Custom::AgentRegistry`, adopt-if-exists, retain-on-delete). Publisher and
 curator are IAM roles optionally gated on IdP groups via
 `aws:PrincipalTag/groups`. Record metadata carries a frozen `_meta` schema
-(`io.gip.skill/v1`) with reserved eval/fork hooks so the eval lane (E-S3)
-builds against a stable contract. `gip skills publish/list/approve/sync`
+(`io.gip.skill/v1`) with reserved eval/fork hooks so the skill eval runner
+(ADR-0023) builds against a stable contract. `gip skills publish/list/approve/sync`
 supersedes the unimplemented `gip plugins` interface. Cross-account ships as
 an optional `aws:PrincipalOrgID` bucket-read policy only.
 
@@ -53,9 +52,9 @@ module per runtime (`skills_registry/registry_client.py`,
 module header; (b) registry state is re-creatable — content lives in git + S3,
 the registry owns only approval state, so post-migration recovery is a
 re-publish + re-approve replay; (c) the migration week is budgeted as an
-explicit wave task, not discovered when endpoints 4xx. Deferred until GA:
+explicit planned task, not discovered when endpoints 4xx. Deferred until GA:
 JWT/MCP discovery registry, registry-side org sharing, KMS artifact signing
-(schema hook present), model→version resolver (E-S3/R15).
+(schema hook present), model→version resolver (ADR-0023).
 
 ---
 

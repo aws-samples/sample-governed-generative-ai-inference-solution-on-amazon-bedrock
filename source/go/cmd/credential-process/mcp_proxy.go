@@ -15,7 +15,7 @@ import (
 )
 
 // --mcp-proxy: a stdio<->streamable-HTTP MCP proxy for harnesses whose MCP
-// clients cannot refresh HTTP headers (OpenCode, Codex CLI — R10 verdicts).
+// clients cannot refresh HTTP headers (OpenCode, Codex CLI).
 // The harness spawns `credential-process --profile <name> --mcp-proxy <url>`
 // as a local stdio MCP server; every newline-delimited JSON-RPC message read
 // from stdin is POSTed to the AgentCore Gateway MCP endpoint with a FRESH

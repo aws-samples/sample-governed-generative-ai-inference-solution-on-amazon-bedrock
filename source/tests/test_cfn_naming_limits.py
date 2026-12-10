@@ -1,5 +1,5 @@
 # ABOUTME: Static analysis tests ensuring CF templates don't use explicit resource names that exceed AWS limits
-# ABOUTME: Prevents regression of issue #86 (target group name >32 chars)
+# ABOUTME: Prevents a regression to a target group name over 32 characters
 
 """CloudFormation resource naming limit tests.
 
@@ -8,7 +8,7 @@ with strict AWS character limits. CloudFormation auto-generates names that
 respect limits when Name is omitted.
 
 Bug this prevents:
-- #86: Target group name exceeded 32 chars because it used ${AWS::StackName}-tg
+- A target group name exceeded 32 chars because it used ${AWS::StackName}-tg
   and the monitoring stack name is {identity_pool_name}-otel-collector (already 31+ chars)
 """
 

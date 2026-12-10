@@ -1,4 +1,4 @@
-# ADR-0031: Defer live AWS validation (V1a–V6) and ledger the gap
+# ADR-0031: Defer live AWS validation and ledger the gap
 
 Status: Accepted (recorded retroactively 2026-07-29; owner decision made 2026-07-13)
 
@@ -12,49 +12,44 @@ terminal sweep is pending. The current ledger is
 
 ## Context
 
-The Wave 3 release-hardening worker produced a live-validation plan covering the
-runtime claims that only real AWS behavior can prove
-(an internal review record). On 2026-07-13 the owner
-chose **"Defer and ledger"**: the plan became an execution backlog, not
-evidence (`rh-live-validation-plan.md:7-10`). The decision was recorded only in
-that plan and the closeout archive (an archived internal ledger)
-— no ADR, a breach of axiom A6 identified in the internal decision track record
-(P3, section 8 item 2). This ADR repairs the record.
+Before the hardening pass closed, a live-validation plan listed the runtime
+claims that only real AWS behavior can prove. On 2026-07-13 the owner chose
+**"Defer and ledger"**: the plan became an execution backlog, not evidence.
+At the time the decision was recorded only in that plan and not in an ADR,
+although every decision here, accepted or rejected, gets one. This ADR
+repairs the record.
 
 ## Decision
 
 Defer the live validations and ship on local gates (pytest, go test, cfn-lint,
-ruff, mkdocs) plus review. Deferred items (an archived internal ledger):
+ruff, mkdocs) plus review. Deferred items:
 
-- **V1a** — AIP cost-allocation tag flow through CUR/Cost Explorer
-- **V2** — Mantle tripwire alarm fire/recover
-- **V3** — cache-token metering fidelity (blocks metering strict mode)
-- **V1e** — packaged `claude -p` end-to-end inference
-- **V4** — collector-kill chaos (central mode)
-- **V5** — quota-API-kill chaos (fail-closed issuance)
-- **V6** — terminal sandbox sweep
+- AIP cost-allocation tag flow through CUR/Cost Explorer
+- Mantle tripwire alarm fire/recover
+- Cache-token metering fidelity (blocks metering strict mode)
+- Packaged `claude -p` end-to-end inference
+- Collector-kill chaos (central mode)
+- Quota-API-kill chaos (fail-closed issuance)
+- Terminal sandbox sweep
 
-V1b (CloudWatch `ModelId` dimension for AIPs) was completed read-only after
-closeout on 2026-07-14 (an archived internal ledger).
+One more item, the CloudWatch `ModelId` dimension for AIPs, was completed read-only after
+the hardening pass closed, on 2026-07-14.
 
 ## Alternatives considered
 
-1. **Execute the plan before closeout** — not taken; estimated ~1 elapsed day
-   over 2–3 calendar days and ~$5–10, with several R2 (owner-confirmation)
-   mutations in a shared sandbox (`rh-live-validation-plan.md:231-260`).
+1. **Execute the plan before the hardening pass closed** — not taken; estimated
+   ~1 elapsed day over 2–3 calendar days and ~$5–10, with several changes to a
+   shared sandbox that each needed the owner's confirmation.
 
 ## Consequences
 
 - **All runtime claims rest on local gates.** Every "enforced / metered /
   alarmed" statement is grade B (locally gated) or C (assumption-bearing), not
-  A (live-proven) — the ranked meta-weakness in
-  the internal decision track record and the reason its section 7
-  unverified-assumption register exists.
+  A (live-proven), until a run in [LIVE_VALIDATION.md](../LIVE_VALIDATION.md)
+  proves it.
 - The backlog remains open for the residual items listed in the progress note.
 
 ## Evidence
 
-- Plan + disposition: an internal review record.
-- Ledger: an archived internal ledger,
-  an archived internal ledger (A7 pending, ordered_checks V1a–V6).
-- Breach identification: the internal decision track record P3, section 8 item 2.
+- Current ledger and the runs since: [LIVE_VALIDATION.md](../LIVE_VALIDATION.md).
+- Open gaps: [OPEN_ITEMS.md](../OPEN_ITEMS.md).

@@ -2,7 +2,7 @@
 
 This guide covers the optional web search capability for **Claude Desktop** on Amazon Bedrock. It deploys an **Amazon Bedrock AgentCore Gateway** with the fully managed **Web Search connector** and exposes it as a managed MCP server.
 
-> **Status:** Fully integrated with `gip` since v2.5.1: opt in during `gip init`, deploy with `gip deploy websearch`, and `gip package` / `gip cowork generate` wire the gateway into the Claude Desktop MDM configuration automatically. The manual wiring below remains valid for standalone use of the template.
+> **Status:** Fully integrated with `gip`: opt in during `gip init`, deploy with `gip deploy websearch`, and `gip package` / `gip cowork generate` wire the gateway into the Claude Desktop MDM configuration automatically. The manual wiring below remains valid for standalone use of the template.
 
 > **Group entitlement unavailable:** Live Cognito validation on 2026-08-14
 > showed that AgentCore exposes `groups` and `cognito:groups` to Cedar as

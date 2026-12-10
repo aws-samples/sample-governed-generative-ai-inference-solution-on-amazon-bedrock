@@ -372,7 +372,7 @@ class TestWindowsPlatform:
 
         assert elapsed < 2.0, (
             f"Keyring retrieval took {elapsed:.1f}s (>2s threshold). "
-            f"Possible DPAPI hang — see issue #649"
+            f"Possible DPAPI hang (Windows keyring retrieval has taken 10-17s before)"
         )
 
     def test_install_bat_execution(self, credential_process_binary, tmp_path):
@@ -477,7 +477,7 @@ class TestWindowsPlatform:
             if b"\r\n" in content:
                 pytest.fail(
                     f"File {sh_file} has CRLF line endings. "
-                    f".sh scripts must use LF only (see issue #567)"
+                    f".sh scripts must use LF only"
                 )
 
     @pytest.mark.xfail(

@@ -8,7 +8,7 @@ AWS credentials (from SSO login, env vars, or instance profile) without
 any OIDC browser flow.
 
 Bugs this prevents:
-- #287: credential-process crash when no OIDC config present
+- credential-process crash when no OIDC config present
 - Empty credential emission without clear error
 """
 

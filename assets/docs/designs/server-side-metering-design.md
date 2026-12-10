@@ -1,7 +1,7 @@
 # Design: Server-Side Tamper-Proof Usage Metering from Bedrock Model Invocation Logs
 
 **Status:** Phase 1 implemented (shadow/reconcile + Phase 2 `max` mode scaffolding; strict deferred) — `deployment/infrastructure/quota-metering.yaml`, `lambda-functions/metering_processor/`, `gip deploy metering`
-**Addresses:** `REVIEW.md` finding #3 — quota enforcement trusts client telemetry
+**Addresses:** `HARDENING_REVIEW.md` finding #3 — quota enforcement trusts client telemetry
 **Named as future work in:** `assets/docs/QUOTA_MONITORING.md` ("Future Enhancements")
 
 ## 1. Goal & non-goals
@@ -30,7 +30,7 @@ Detection").
   on OTEL. This design adds a second, authoritative usage source.
 - **Billing-accurate cost.** Estimated cost keeps using `shared/pricing.py` rates;
   AWS CUR remains billing truth (`assets/docs/COST_ATTRIBUTION.md`).
-- **Fixing session-name spoofing** (REVIEW.md finding #2). Server-side metering
+- **Fixing session-name spoofing** (HARDENING_REVIEW.md finding #2). Server-side metering
   reads identity from the assumed-role session name, which is client-asserted in
   Direct STS mode (`source/go/internal/federation/sts.go`) unless the auth stack
   opts into `SessionNameBinding=email|sub` (ADR-0015: `sts:RoleSessionName`
@@ -218,7 +218,7 @@ alarms if anyone invokes from an uninstrumented region.
 **EU residency:** log groups and processing stay in-region per source region; only
 the aggregated counters (email, token integers, USD) cross into the quota region —
 consistent with the existing posture where `UserQuotaMetrics` already holds emails
-in the quota region (REVIEW.md finding #16 applies unchanged).
+in the quota region (HARDENING_REVIEW.md finding #16 applies unchanged).
 
 ## 6. Privacy & cost controls
 
@@ -281,8 +281,8 @@ today is "$2–10/mo for <1k users" (`QUOTA_MONITORING.md` "Cost Considerations"
    behind, so retries and DLQ redrives are genuinely idempotent — no
    under-count, no double count. (The original design wrote each marker
    before the deferred accrual loop; a failure between the two made the
-   retry read the whole batch as duplicates, permanently under-counting —
-   Wave-3 review F4/R5. Transactional writes cost 2× WCU on this path:
+   retry read the whole batch as duplicates, permanently under-counting.
+   Transactional writes cost 2× WCU on this path:
    ~$3.6/mo at 100 developers, ~$36/mo at 1k — see §6.) Reserved concurrency
    (default 10/region) + SQS DLQ for failed batches. Within a batch, events
    are pre-aggregated per email (one accrual `Update` per user per chunk),
@@ -376,7 +376,7 @@ pattern as `cost_usd`, `QUOTA_MONITORING.md` "Backward compatible").
   protects against server-side collection gaps.
 - **Phase 3 — strict:** `METERING_MODE=strict`; server figures are the sole
   enforcement input. Prerequisites: Open Q1 resolved (cache tokens counted or
-  consciously waived), session-name binding landed (REVIEW.md #2), coverage
+  consciously waived), session-name binding landed (HARDENING_REVIEW.md #2), coverage
   alarms quiet for a full billing cycle.
 
 ## 9. Open questions for maintainers

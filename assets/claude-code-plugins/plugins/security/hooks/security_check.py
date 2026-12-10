@@ -13,7 +13,7 @@ Exit codes:
   1 - Warning issued but operation continues
   2 - Security violation, operation blocked (Claude will correct)
 
-Author: Claude Code Advanced Patterns
+Author: example Claude Code plugins
 Version: 1.0.0
 """
 

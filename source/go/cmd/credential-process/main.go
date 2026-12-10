@@ -335,7 +335,7 @@ func (a *credentialApp) getMonitoringToken() int {
 	}
 
 	// Cached monitoring token expired or near-expiry. Try refresh_token
-	// exchange (PR #447) before opening a browser — this is the only path
+	// exchange before opening a browser — this is the only path
 	// that works for Cowork 3P (no browser popup possible) and eliminates
 	// per-prompt auth interruptions for terminal users whose monitoring
 	// token has aged past the 10-min buffer in storage.GetMonitoringToken
@@ -371,7 +371,7 @@ func (a *credentialApp) getMonitoringToken() int {
 
 	// Persist the monitoring token only. Deliberately NO AWS credential
 	// exchange here: this entrypoint serves OTEL attribution, and minting
-	// credentials on it would bypass quota enforcement (#761) — every
+	// credentials on it would bypass quota enforcement — every
 	// credential-minting path must enforce quota first. A blocked user
 	// still gets a monitoring token so their telemetry stays attributed.
 	a.saveMonitoringTokenAndHeaders(authResult.IDToken, map[string]interface{}(authResult.TokenClaims))
@@ -576,7 +576,7 @@ func (a *credentialApp) run() int {
 	// Quota is enforced BEFORE the STS exchange, using the id_token already in
 	// hand, so an over-quota user never mints or caches fresh credentials and
 	// the check can never be skipped because a separate storage read came back
-	// empty (#761).
+	// empty.
 	if auth := a.cachedTokenAuthResult(); auth != nil {
 		if !a.enforceQuota(auth.IDToken) {
 			return 1
@@ -740,7 +740,7 @@ func (a *credentialApp) getAWSCredentials(auth *oidc.AuthResult) (*federation.AW
 // enforceQuota performs the pre-issuance quota check with the given id_token.
 // Returns false when credentials must NOT be issued. When a quota endpoint is
 // configured but no usable token is available, the outcome is decided by
-// quota_fail_mode — never silently skipped (#761).
+// quota_fail_mode — never silently skipped.
 func (a *credentialApp) enforceQuota(idToken string) bool {
 	if a.cfg.QuotaAPIEndpoint == "" {
 		return true
@@ -817,7 +817,7 @@ func (a *credentialApp) exchangeAndSaveCredentials(auth *oidc.AuthResult) *feder
 //
 // It persists the refreshed monitoring token and rotated refresh_token, but
 // deliberately does NOT exchange for AWS credentials: quota must be enforced
-// on the fresh id_token before any STS call (#761), and callers like
+// on the fresh id_token before any STS call, and callers like
 // --get-mcp-auth-header and --get-monitoring-token only need the id_token.
 func (a *credentialApp) tryRefreshToken() *oidc.AuthResult {
 	refreshToken := storage.LoadRefreshToken(a.profile, a.cfg.CredentialStorage)

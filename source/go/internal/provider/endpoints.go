@@ -16,7 +16,7 @@ type Config struct {
 //
 // Okta defaults to the Org Authorization Server endpoints (/oauth2/v1/...),
 // which match the CFN template's bare https://<domain> OIDC provider URL.
-// This is the historical upstream behavior and keeps IAM's
+// This is the original behavior and keeps IAM's
 // InvalidIdentityToken check happy for deployments that haven't opted into
 // zone isolation or a non-default CAS.
 //
@@ -88,7 +88,7 @@ var Configs = map[string]Config{
 // pre-provisioned CAS -- rewrites the paths to /oauth2/<id>/v1/...
 //
 // Empty / unset okta_auth_server_id keeps the Org AS path and matches
-// upstream's historical shape. Non-Okta providers ignore the argument.
+// the original shape. Non-Okta providers ignore the argument.
 // Returns a zero-value Config when providerType is unknown.
 func ConfigFor(providerType, oktaAuthServerID string) Config {
 	cfg, ok := Configs[providerType]

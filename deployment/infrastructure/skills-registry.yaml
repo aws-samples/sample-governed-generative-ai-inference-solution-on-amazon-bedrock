@@ -85,7 +85,7 @@ Parameters:
       Optional. IdP group names allowed to assume the PublisherRole. Gating
       uses the aws:PrincipalTag/groups session tag carried by the existing
       IdP federation (same group-list parameter pattern as the gateway
-      lane's EntitledGroups). Requires the federated session to map the IdP
+      stack's EntitledGroups). Requires the federated session to map the IdP
       groups claim to a 'groups' principal tag; multi-group claims arrive as
       a single comma-joined tag value, so exact-match gating works best with
       a dedicated single-value claim. Empty = role assumable only via
@@ -463,7 +463,7 @@ Resources:
       Name: !Ref RegistryName
       Description: Governed skills registry for Governed Inference Platform on Amazon Bedrock (gip)
       # Governance registry is IAM-mode; a JWT discovery registry is a
-      # deliberate follow-up behind a flag (R13: deferred pending live test).
+      # deliberate follow-up behind a flag (deferred pending a live test).
       AuthorizerType: AWS_IAM
       RetainOnDelete: !Ref RetainRegistryOnDelete
 
@@ -475,7 +475,7 @@ Resources:
   # in their identity policy (secure default). When *Groups is set, the trust
   # additionally requires the caller's federated session to carry a matching
   # aws:PrincipalTag/groups tag - the same IdP-group list parameter pattern
-  # the gateway lane uses (EntitledGroups), applied at the IAM boundary.
+  # the gateway stack uses (EntitledGroups), applied at the IAM boundary.
   PublisherRole:
     Type: AWS::IAM::Role
     Metadata:

@@ -1,4 +1,4 @@
-# ADR-0032: Gateway spend-enforcement posture during a PostgreSQL outage (AUD-005)
+# ADR-0032: Gateway spend-enforcement posture during a PostgreSQL outage
 
 Status: Superseded by [ADR-0035](0035-mirror-upstream-claude-apps-gateway.md)
 
@@ -8,11 +8,13 @@ Status: Superseded by [ADR-0035](0035-mirror-upstream-claude-apps-gateway.md)
 
 ## Context
 
-The customer-readiness audit found (AUD-005, gate G2) that Claude Apps Gateway
+A customer-readiness audit, which is not published in this repository, found
+that Claude Apps Gateway
 spend enforcement fails **open** during a PostgreSQL outage in the default
 topology: the gateway keeps serving traffic when its spend-tracking database is
-unreachable (customer-readiness audit finding AUD-005, citing the template warning as it
-then stood in `deployment/legacy/claude-apps-gateway.yaml`). The finding was
+unreachable (the finding cited the warning in the gateway template of the
+time, a file from before the first public release that this repository does
+not contain). The finding was
 judged vendor (gateway product) behavior, not safely changeable in this repo
 without a supported gateway setting and live validation, and was deferred — but
 without an ADR at the time. This ADR repairs the record.
@@ -39,7 +41,7 @@ stay qualified accordingly.
 - At audit time, default deployments had a spend-enforcement gap during
   database outages; live outage behavior was never tested.
 - **Status update (2026-07-29):** post-hoc review found the deferral was
-  already partially remediated: Wave 4 commit `45d22ca` flipped the ALB health
+  already partially remediated: commit `45d22ca` flipped the ALB health
   check to the database-aware `/readyz` probe unconditionally, making the
   deployed default fail-closed. A later change then parameterized the posture (`SpendEnforcementPosture:
   fail-closed | fail-open`, default `fail-closed` to preserve deployed
@@ -52,11 +54,10 @@ stay qualified accordingly.
 
 ## Evidence
 
-- Historical posture and semantics: `deployment/legacy/claude-apps-gateway.yaml`
+- Historical posture and semantics: the retired gateway template, a file from
+  before the first public release that this repository does not contain
   (`SpendEnforcementPosture` parameter, default `fail-closed`).
 - Customer-facing posture language: [FAILURE_POSTURE.md](../FAILURE_POSTURE.md),
   [APPS_GATEWAY.md](../APPS_GATEWAY.md).
 - Untested live outage behaviour: [LIVE_VALIDATION.md](../LIVE_VALIDATION.md),
   [OPEN_ITEMS.md](../OPEN_ITEMS.md) OI-2.
-- Original finding AUD-005 came from an internal customer-readiness audit that is not
-  published in this repository.

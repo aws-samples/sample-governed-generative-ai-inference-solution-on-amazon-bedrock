@@ -98,7 +98,7 @@ func reapedPID(t *testing.T) int {
 	return cmd.Process.Pid
 }
 
-// R1 regression: the Go otel-helper is what macOS/Linux packages install as
+// Regression test: the Go otel-helper is what macOS/Linux packages install as
 // ~/gip/otel-helper, and before this fix it never started the sidecar collector
 // (only otel-helper.sh did, and no package shipped it). Nothing listened on
 // localhost:4318 and usage never reached CloudWatch.

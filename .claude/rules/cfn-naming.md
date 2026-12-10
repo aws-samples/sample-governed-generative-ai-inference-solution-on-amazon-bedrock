@@ -41,6 +41,3 @@ LambdaConfig: !If
   - PreTokenGeneration: !GetAtt MyFunction.Arn
   # Missing else!
 ```
-
-## Related Issues
-#86, #312, #398, #573, #603

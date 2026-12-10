@@ -3,7 +3,7 @@
 
 """Governed skills registry commands.
 
-Composition (R13): AWS Agent Registry = governance source of truth (approval
+Composition: AWS Agent Registry = governance source of truth (approval
 state, versions, model-compat metadata); S3 artifact bucket = versioned
 skill folders (``skills/<name>/<version>/``); distributor Lambda = renders
 APPROVED records into each harness's native delivery channel. These commands
@@ -49,7 +49,7 @@ from governed_inference_platform.cli.utils.aws import get_stack_outputs
 from governed_inference_platform.config import Config
 
 # ---------------------------------------------------------------------------
-# Frozen _meta schema v1 (R13 §5 / R15 §4.1 contract). Changing field names or
+# Frozen _meta schema v1 (a published contract). Changing field names or
 # semantics requires a new namespace version (io.gip.skill/v2), not an edit.
 # ---------------------------------------------------------------------------
 
@@ -60,7 +60,7 @@ SEMVER_RE = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 SKILL_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
-# R15 §4.1: model_compat[].status enum
+# model_compat[].status enum
 COMPAT_STATUSES = ("verified", "drift", "unverified", "incompatible")
 
 # Publish-side strictness: unknown keys are rejected to catch typos before a
@@ -82,7 +82,7 @@ ALLOWED_EVALS_KEYS = {"suite_ref", "latest_score_ref", "gate"}
 # Files never shipped in a skill artifact
 EXCLUDED_ARTIFACT_NAMES = {"__pycache__", ".DS_Store", ".git"}
 
-# Per-harness sync matrix (R13 §4): `gip skills sync` materializes approved
+# Per-harness sync matrix: `gip skills sync` materializes approved
 # skills into the native skill directories. ~/.claude/skills is shared —
 # Claude Code personal skills, and OpenCode reads it natively; ~/.codex/skills
 # is the Codex CLI user dir (/etc/codex/skills is the MDM admin path, out of
@@ -220,7 +220,7 @@ def validate_meta(meta: dict, frontmatter: dict) -> list[str]:
 
 
 def check_family_ownership(existing_records: list[dict], meta: dict) -> list[str]:
-    """Enforce the R15 §4.2 write-time invariant: one ``default_for_families``
+    """Enforce the write-time invariant: one ``default_for_families``
     owner per model family per skill name across all existing records."""
     errors: list[str] = []
     claimed = set(meta.get("default_for_families") or [])
@@ -717,7 +717,7 @@ class SkillsPublishCommand(Command):
         name, version = meta["name"], meta["version"]
         registry = AgentRegistryClient(region=context["region"])
 
-        # Write-time invariant (R15 §4.2): one default_for_families owner per
+        # Write-time invariant: one default_for_families owner per
         # family per skill, checked against all existing records.
         existing = registry.list_records(context["registry_id"])
         try:

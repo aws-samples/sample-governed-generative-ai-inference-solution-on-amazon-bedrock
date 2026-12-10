@@ -58,9 +58,6 @@ output.json
 guidance-docs/
 parameters.json
 
-# ccwb deployment config
-source/.ccwb-config/
-
 guidance-submission/
 tests/
 !tests/e2e/

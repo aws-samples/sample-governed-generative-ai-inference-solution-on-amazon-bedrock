@@ -8,7 +8,7 @@ CloudWatch Logs subscription filter, prices tokens with shared/pricing.py,
 and — per user, in chunked TransactWriteItems — atomically commits the
 conditional DEDUP# markers together with the server_* accrual update onto
 UserQuotaMetrics month items. Markers and accrual succeed or fail together,
-so retries and DLQ redrives are idempotent (review F4 / R5).
+so retries and DLQ redrives are idempotent.
 """
 
 from __future__ import annotations
@@ -585,7 +585,7 @@ class TestDedup:
 
 
 # ---------------------------------------------------------------------------
-# Atomicity: markers and accrual succeed or fail together (review F4 / R5)
+# Atomicity: markers and accrual succeed or fail together
 # ---------------------------------------------------------------------------
 
 

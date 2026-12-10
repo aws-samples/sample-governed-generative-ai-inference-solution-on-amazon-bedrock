@@ -6,8 +6,8 @@ Status: Accepted · Date: 2026-07-07
 
 `gip init` was a ~30-question interactive wizard with no non-interactive
 path; config changes required replaying it, blocking CI/GitOps-managed
-deployments (`REVIEW.md:110-113` finding #14). Lane C added the
-non-interactive mode (`4665024`, merged `b710d1a`).
+deployments (`HARDENING_REVIEW.md:110-113` finding #14). The non-interactive
+mode was added in `4665024` (merged `b710d1a`).
 
 ## Decision
 
@@ -32,9 +32,9 @@ manage declaratively thereafter. Flags are mutually exclusive
   construction: both paths feed the identical `_save_configuration` keys.
 - **Terraform/CDK rewrite of the admin plane.** Rejected: the entire solution
   is CloudFormation templates driven by the profile
-  (`deployment/infrastructure/`, `CLAUDE.md` Architecture); an IaC rewrite is
-  a fork-scale divergence that would end upstream tracking (ADR-0001) for a
-  problem an answers file solves.
+  (`deployment/infrastructure/`, `CLAUDE.md` Architecture); an IaC rewrite
+  replaces every template and the deploy path for a problem an answers file
+  solves.
 
 ## Consequences & optimizations
 
@@ -55,4 +55,4 @@ manage declaratively thereafter. Flags are mutually exclusive
 
 - Commit `4665024` (merge `b710d1a`).
 - `init_answers.py:1-80`, `init.py:102-142`,
-  `assets/docs/CLI_REFERENCE.md` (+78 lines), `REVIEW.md:110-113`.
+  `assets/docs/CLI_REFERENCE.md` (+78 lines), `HARDENING_REVIEW.md:110-113`.

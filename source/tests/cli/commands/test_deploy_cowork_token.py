@@ -1,5 +1,5 @@
 # ABOUTME: Tests that deploy.py passes CoWorkServiceToken to the monitoring stack
-# ABOUTME: Regression test for issue #541 gap 1 (token not threaded through deploy)
+# ABOUTME: Regression test: the token was not threaded through deploy
 
 """Tests for CoWork service token parameter threading in deploy."""
 

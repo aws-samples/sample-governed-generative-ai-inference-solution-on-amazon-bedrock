@@ -28,6 +28,3 @@ def handle_callback():
     request = server.get_request()  # Could be favicon
     server.shutdown()  # Too early!
 ```
-
-## Related Issues
-#269, #270, #393, #428

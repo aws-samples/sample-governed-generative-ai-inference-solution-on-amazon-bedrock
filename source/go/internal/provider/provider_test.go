@@ -61,7 +61,7 @@ func TestDetect(t *testing.T) {
 }
 
 func TestConfigFor_OktaOrgASWhenNoCASSet(t *testing.T) {
-	// Empty okta_auth_server_id means "upstream shape, no CAS" -- endpoints
+	// Empty okta_auth_server_id means "original shape, no CAS" -- endpoints
 	// hit the Okta Org Authorization Server at /oauth2/v1/... and produce
 	// JWTs with iss=https://<domain>, matching the bare OIDC provider URL
 	// the CFN template registers when isolation is off.

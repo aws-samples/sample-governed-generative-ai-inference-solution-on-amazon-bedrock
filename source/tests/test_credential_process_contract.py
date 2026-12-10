@@ -116,15 +116,11 @@ class TestCredentialProcessFeatureParity:
     but the test documents which features exist in which implementation."""
 
     def test_go_has_refresh_token_support(self):
-        """Go binary should have refresh_token persistence (PR #447)."""
+        """Go binary should have refresh_token persistence."""
         go_code = GO_MAIN.read_text(encoding="utf-8")
-        assert "tryRefreshToken" in go_code or "RefreshToken" in go_code, (
-            "Go binary missing refresh_token support (PR #447)"
-        )
+        assert "tryRefreshToken" in go_code or "RefreshToken" in go_code, "Go binary missing refresh_token support"
 
     def test_python_has_sso_passthrough(self):
-        """Python provider should have SSO passthrough mode (PR #303)."""
+        """Python provider should have SSO passthrough mode."""
         py_code = PY_MAIN.read_text(encoding="utf-8")
-        assert "sso_enabled" in py_code or "_run_passthrough" in py_code, (
-            "Python provider missing SSO passthrough mode (PR #303)"
-        )
+        assert "sso_enabled" in py_code or "_run_passthrough" in py_code, "Python provider missing SSO passthrough mode"

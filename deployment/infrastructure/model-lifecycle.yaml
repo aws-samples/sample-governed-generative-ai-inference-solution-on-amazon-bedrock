@@ -230,7 +230,7 @@ Resources:
   # Models this deployment references — seeded by `gip deploy model-lifecycle`
   # from the profile (selected model + resolved tier defaults + extra_models
   # overlay). SSM rather than a CFN parameter so a model rotation only needs a
-  # put-parameter, not a stack update (R14 §2.3).
+  # put-parameter, not a stack update.
   TrackedModelsParam:
     Type: AWS::SSM::Parameter
     Properties:
@@ -406,7 +406,7 @@ Resources:
   # AWS Health passthrough: Bedrock planned-lifecycle notices (model deprecation)
   # arrive as aws.health scheduledChange events. Free push-based complement to
   # the daily poll — delivery does not require a Business/Enterprise support
-  # plan (only the Health *API* does). R14 §7: the exact eventTypeCode strings
+  # plan (only the Health *API* does). The exact eventTypeCode strings
   # for Bedrock lifecycle events are unverified, so this filter is deliberately
   # permissive (service + category only) and degrades safely — worst case is an
   # extra Bedrock health notification on the topic, never a missed alert
@@ -428,7 +428,7 @@ Resources:
         - Arn: !If [CreateTopic, !Ref LifecycleAlertTopic, !Ref AlertTopicArn]
           Id: ModelLifecycleHealthTarget
 
-  # A5 fail-visible: the lifecycle check must never fail silently — a broken
+  # Fail-visible: the lifecycle check must never fail silently — a broken
   # poller is indistinguishable from "no lifecycle news" without this alarm.
   LifecycleCheckErrorAlarm:
     Type: AWS::CloudWatch::Alarm

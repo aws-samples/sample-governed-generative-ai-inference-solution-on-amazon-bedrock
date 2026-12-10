@@ -1,17 +1,18 @@
 # ABOUTME: Daily sweeper deleting raw AgentCore Memory events older than the extraction window
-# ABOUTME: extracted-only mode only — approximates delete-after-extraction (Kinesis correlation impossible, R9 F14)
+# ABOUTME: extracted-only mode only — approximates delete-after-extraction (Kinesis correlation impossible)
 
-"""Raw-event sweeper for the extracted-only memory mode (ADR-0012 D4).
+"""Raw-event sweeper for the extracted-only memory mode (ADR-0012, Decision 4).
 
 ``MemoryRecordCreated`` stream events do not reference the raw event that
-produced them, so delete-after-extraction cannot be event-driven (R9 F14).
+produced them, so delete-after-extraction cannot be event-driven.
 Instead this function runs daily and deletes every raw event older than
-PURGE_AGE_HOURS (default 24h — assumed extraction horizon, verified live per
-R9 Q4). The Memory resource's 3-day EventExpiryDuration is the service-side
-backstop if this sweeper stops running (fail-visible alarm, axiom A5).
+PURGE_AGE_HOURS (default 24h, the assumed extraction horizon). The Memory
+resource's 3-day EventExpiryDuration is the service-side backstop if this
+sweeper stops running, and an alarm fires when it does (failures must be
+visible, never silent).
 
 Enumeration is ListActors -> ListSessions -> ListEvents(includePayloads
-False) -> DeleteEvent (R9 F15). Individual delete failures are recorded and
+False) -> DeleteEvent. Individual delete failures are recorded and
 re-raised at the end so the Errors alarm fires while the rest of the sweep
 still completes.
 """
@@ -89,7 +90,7 @@ def lambda_handler(event, context):
     stats = sweep()
     print(f"INFO: memory sweep complete cutoff_hours={PURGE_AGE_HOURS} stats={stats}")
     if stats["failures"]:
-        # Fail-visible (A5): raise so the Errors alarm fires; events already
+        # Fail visibly: raise so the Errors alarm fires; events already
         # deleted stay deleted, the next daily run retries the remainder.
         raise RuntimeError(f"memory sweep had {stats['failures']} delete failure(s)")
     return {"statusCode": 200, "body": json.dumps(stats)}

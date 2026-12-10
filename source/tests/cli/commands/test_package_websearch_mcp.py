@@ -1,7 +1,7 @@
-# ABOUTME: Tests the web-search gateway MCP wiring in gip package (E-H1 / R10).
+# ABOUTME: Tests the web-search gateway MCP wiring in gip package.
 # ABOUTME: Covers gip-settings/mcp.json, installer registration blocks, and harness MCP gating.
 
-"""Package-level tests for the gateway MCP endpoint wiring (R10 verdicts).
+"""Package-level tests for the gateway MCP endpoint wiring.
 
 Claude Code CLI gets the native streamable-HTTP + headersHelper entry
 (gip-settings/mcp.json + `claude mcp add-json -s user` in the installers);

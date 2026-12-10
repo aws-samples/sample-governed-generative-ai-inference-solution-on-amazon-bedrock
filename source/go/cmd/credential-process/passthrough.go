@@ -5,8 +5,8 @@ package main
 // When config.json sets `sso_enabled: false`, the credential helper bypasses
 // OIDC entirely and emits AWS credentials from the ambient credential chain
 // (IAM Identity Center, env vars, instance profile, ECS/EKS task role, etc.).
-// This mirrors the Python `_run_passthrough` introduced in PR #303 (commit
-// f8ff052). See issue tracking the missing Go-side parity.
+// This mirrors the Python `_run_passthrough` (see
+// .claude/rules/credential-helper-parity.md).
 
 import (
 	"context"

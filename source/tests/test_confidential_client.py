@@ -1,4 +1,4 @@
-# ABOUTME: Tests for confidential client OIDC authentication (issue #179)
+# ABOUTME: Tests for confidential client OIDC authentication
 # ABOUTME: Covers client_secret and certificate-based client_assertion flows for Azure AD / Entra ID
 """Tests for confidential client authentication modes."""
 

@@ -1809,7 +1809,7 @@ class InitCommand(Command):
             else:
                 console.print("[dim]Web search disabled — can be enabled later via 'gip init'.[/dim]")
 
-        # Memory (AgentCore) — opt-in, content-bearing (axiom A3, ADR-0016).
+        # Memory (AgentCore) — opt-in, content-bearing (ADR-0016).
         # Only offered when the web search gateway exists: the memory tools
         # attach to it as a second target.
         if "memory" not in config:

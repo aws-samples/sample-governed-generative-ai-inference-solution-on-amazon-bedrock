@@ -1,7 +1,7 @@
 # ABOUTME: Contract tests for deployment/infrastructure/skills-registry.yaml
 # ABOUTME: Pins bucket hardening, custom-resource wiring, persona IAM, EventBridge, and distributor env
 
-"""Template contract tests for the skills registry stack (lane E-S1).
+"""Template contract tests for the skills registry stack.
 
 These pin the security posture and the integration contracts other components
 rely on: the artifact bucket layout/hardening, the Custom::AgentRegistry
@@ -103,7 +103,7 @@ def test_organization_id_pattern_guards_input():
 
 
 def test_group_params_are_comma_delimited_lists():
-    """Mirrors the gateway lane's EntitledGroups parameter pattern."""
+    """Mirrors the gateway stack's EntitledGroups parameter pattern."""
     params = _template()["Parameters"]
     assert params["PublisherGroups"]["Type"] == "CommaDelimitedList"
     assert params["CuratorGroups"]["Type"] == "CommaDelimitedList"

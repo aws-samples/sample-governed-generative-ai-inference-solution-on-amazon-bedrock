@@ -22,7 +22,7 @@ cfn-lint deployment/infrastructure/my-stack.yaml  # Validate single template
 ### Route-Key Conflicts
 - **One resource per route-key.** Don't create two `AWS::ApiGatewayV2::Route` for the same path.
 - Use `!If` inside a single route resource to switch `AuthorizationType` or `Target`.
-- See issue #682 for the pattern that caused a production regression.
+- Two routes on one route-key once caused a production regression.
 
 ### IAM Permissions
 - Exact actions only — no `s3:*` or `Action: "*"`.

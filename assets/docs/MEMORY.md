@@ -134,7 +134,7 @@ operation as described in [Erasure](#erasure-per-user-right-to-be-forgotten).
 
 Identity elsewhere in this solution is metadata-only (token counts, model IDs,
 cost, email — never content). **Memory is different: it stores
-conversation-derived content.** Axiom: content-bearing features are opt-in,
+conversation-derived content.** Design principle: content-bearing features are opt-in,
 isolated, and erasable.
 
 ### What is stored, where, and for how long

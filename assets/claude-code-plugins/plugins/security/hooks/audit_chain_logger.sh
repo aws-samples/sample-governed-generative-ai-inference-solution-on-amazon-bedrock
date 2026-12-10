@@ -6,7 +6,7 @@
 # Last updated: 2026-05-29
 # Compatible with: claude-code 2.1.150+
 # Dependencies: bash 4+, jq, openssl (HMAC), aws CLI (optional, for CloudWatch)
-# Maintainer: AWS Solutions Library (contributed via #494)
+# Maintainer: the maintainers of this repository (contributed by its author; see hooks/README.md)
 # Change log:
 #   2.0.0 (2026-05-29) — HMAC chain, fail-closed, mandatory SIEM, CloudWatch dual-write,
 #                        prev_hash stored under /var/lib/claude-code/audit-state

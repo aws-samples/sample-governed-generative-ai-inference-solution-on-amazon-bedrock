@@ -3,16 +3,65 @@
 All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
-For releases older than those listed here, see
-[GitHub Releases](https://github.com/aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock/releases)
-(release notes are auto-generated from merged PR titles).
+
+Identifiers of the form `F-004` label individual fixes: the entry that carries
+one describes the fix, and comments in the code and templates that implement
+it use the same identifier. Short commit hashes in older entries refer to
+development history from before the first public release, which is not part
+of this repository.
 
 ## [Unreleased]
 
-Changes on this fork relative to upstream `beta`.
-
 ### Changed
 
+- **Plugin marketplace instructions install from this repository.** The
+  `/plugin marketplace add` commands, the `requiredMarketplaces` examples, the
+  "Part of" banner and the issue links in `assets/claude-code-plugins/` named
+  another repository, so following them installed that repository's plugins.
+  They now name
+  `aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock`.
+  If you added the marketplace from the old instructions, run
+  `/plugin marketplace remove aws-claude-code-plugins` and add it again with the
+  command in `assets/claude-code-plugins/README.md`. The manifest itself
+  (`.claude-plugin/marketplace.json`) is unchanged. The plugin documents now
+  count the 14 plugins that the manifest lists (they said 11) and show the
+  confirmation line that `claude plugin marketplace add` prints in Claude Code
+  2.1.340.
+- **Shorter messages and description texts.** When OIDC or IAM Identity Center
+  is not configured, the two `gip deploy` messages about quota monitoring no
+  longer carry an issue pointer, and the
+  `gip memory forget-user` help text no longer ends in a planning label. The
+  rest of each text is unchanged. In the templates, the wording changed in the
+  `memory-stack.yaml` description, its `EnableUserMemory` and `EnableOrgMemory`
+  parameter descriptions and its gateway target's `Description`, the
+  `skills-registry.yaml` `PublisherGroups` parameter description, and the note
+  on the Claude Desktop (CoWork) telemetry dashboard (`cowork-dashboard.yaml`).
+  A stack update of these three templates changes only text and replaces no
+  resource: CloudFormation updates the gateway target and the dashboard in
+  place (from the CloudFormation resource schemas, in which the changed
+  properties are not create-only; not live-tested). The Lambda functions of
+  `memory-stack.yaml`, `model-lifecycle.yaml`
+  and `skills-registry.yaml` get new code that differs only in comments and
+  docstrings. The metering processor of `quota-metering.yaml` and the quota
+  check function of `quota-monitoring.yaml` get the same kind of comment
+  changes; the metering processor and the quota monitor also carry the pricing
+  change under Fixed below.
+- The identity-provider tables in `QUICK_START.md` (the provider table and the
+  auto-detect table) and `assets/docs/providers/README.md` have a Live-tested
+  column taken from `LIVE_VALIDATION.md`: Amazon Cognito user pool
+  `Yes (2026-08-14)`, listed first as the reference provider; generic OIDC
+  `Partial` (run with a Cognito user pool as the provider); Okta, Microsoft
+  Entra ID, Auth0, Google and IAM Identity Center `No`. The sentence that said
+  any OIDC-compliant provider "works" now says it is expected to work, and the
+  IAM Identity Center note says it has no live-validation run. The same wording
+  is in the web-search note of `assets/docs/COWORK_3P.md`.
+- The quota walkthrough in `QUICK_START.md` follows the wizard: it starts with
+  "How do you want to limit usage?", shows the cost-based choice (the default,
+  a $50 monthly budget per user) before the token-based one, and describes the
+  sidecar bypass detection question. It says that these questions belong to
+  OIDC sign-in. The wizard overview in the same file, the `gip init` summary in
+  `assets/docs/CLI_REFERENCE.md` and the Configuration section of
+  `assets/docs/QUOTA_MONITORING.md` describe the same questions.
 - Dependency updates in `source/poetry.lock`, written with Poetry 2.4.3.
   Runtime: `boto3` and `botocore` 1.44.11, `certifi` 2026.11.20
   (GHSA-6q48-6c7w-9gw2), `cryptography` 50.0.2, `pydantic` 2.14.4, `PyJWT`
@@ -326,29 +375,23 @@ Changes on this fork relative to upstream `beta`.
   after 2026-09-17). Requires boto3/botocore >= 1.43.69 for the GA surface;
   CLI and quick-create packaging bundle boto3/botocore 1.43.70 into the
   skills Lambdas instead of relying on the runtime SDK.
-- **Project renamed to Governed Inference Platform on Amazon Bedrock (`gip`).**
-  The Python package is now `governed_inference_platform`, the Poetry project
-  `governed-inference-platform`, the CLI `gip`, and the repository
-  `guidance-for-governed-inference-platform-on-amazon-bedrock`.
-- **BREAKING:** the rename is a clean break — no backwards-compat shims:
-  - Admin config dir is now `~/.gip/` (was `~/.ccwb/`); end-user install dir
-    `~/gip/` (was `~/claude-code-with-bedrock/`).
-  - Keyring service is now `governed-inference-platform`
-    (was `claude-code-with-bedrock`).
-  - Env vars renamed to the `GIP_*` family (`GIP_PROFILE`,
-    `GIP_CLIENT_SECRET`, `GIP_EVAL_*`, `GIP_MONITORING_TOKEN`); the Windows
-    installer is `gip-install.ps1`.
-  - Default AWS resource names changed (`gip-*` Lambdas/SNS/ECS/CloudTrail,
-    `GIP*` CloudWatch namespaces, `/aws/gip/*` log groups, `/gip/*` SSM
-    parameters, AWS profile `gip`).
-  - Existing deployments keep working as-deployed; upgrading to this version
-    requires redeploying the stacks and re-running `gip package` so clients
-    pick up the new names. Product-contract identifiers (`claude_code.*`
-    OTEL metrics, `CLAUDE_CODE_USE_BEDROCK`-family env vars read by Claude
-    Code/Desktop) are unchanged.
 
 ### Added
 
+- A companion page for readers of the AWS post "Build a governed generative AI
+  inference solution on Amazon Bedrock":
+  [assets/docs/BLOG_COMPANION.md](assets/docs/BLOG_COMPANION.md), linked near the
+  top of `README.md` and `QUICK_START.md` and from the documentation site's
+  navigation. For eleven points it says what the post shows, what the sample
+  does and what to do: budgets in dollars or tokens; Claude Desktop usage, which
+  the quota check gates but does not count per user; Region scoping and global
+  cross-Region inference profiles, with a service control policy that denies
+  `global.*` profiles (taken from the AWS documentation, not live-tested);
+  guardrail scope with the default empty include list; pricing for models
+  without a rate; which identity providers were live-tested; the ChatGPT Work
+  and Codex test scope; Claude apps gateway or credential-process; the
+  deployment paths the post does not show; what else the repository contains;
+  and the post's validation steps with the commands and expected results.
 - ChatGPT Work and Codex (desktop app, CLI, IDE extension) as governed
   consumers through the `amazon-bedrock-runtime` provider (ADR-0037). New
   auth-stack parameter `AllowOpenAIModels` (default `false`; profile and
@@ -458,16 +501,16 @@ Changes on this fork relative to upstream `beta`.
   a role-based presigning option (`PresignPrincipalType=role`) for the
   distribution stack that eliminates the static IAM user access key
   (`272ea6b`).
-- Architecture Decision Records 0001–0010 (`assets/docs/adr/`) documenting
-  decisions, alternatives considered, and evidence (`25767fc`); Wave 3 added
-  ADRs 0011–0024 covering every accepted, rejected, and deferred decision.
+- Architecture Decision Records (`assets/docs/adr/`) documenting decisions,
+  alternatives considered, and evidence (`25767fc`), extended by the hardening
+  pass to cover every accepted, rejected, and deferred decision.
 - Operational runbooks (`assets/docs/RUNBOOKS.md`): IdP client-secret/certificate
   rotation, OTEL collector outage, quota subsystem failure, version upgrades,
   and Cowork service-token rotation.
-- `REVIEW.md` — enterprise hardening findings and follow-ups (`8c9f8c2`).
+- `assets/docs/HARDENING_REVIEW.md` — enterprise hardening findings and follow-ups (`8c9f8c2`).
 - Per-user gateway entitlements: opt-in Cedar policy engine on the AgentCore
   gateway authorizer — a valid id_token alone no longer grants tool access
-  (REVIEW #5; `d7161f9`; ADR-0014).
+  (`HARDENING_REVIEW.md` finding #5; `d7161f9`; ADR-0014).
 - Opt-in `sts:RoleSessionName` trust-policy binding (`SessionNameBinding=email|sub`)
   so CUR/CloudTrail attribution is IdP-signed, not client-asserted
   (`4e36b2f`, `dcd720c`; ADR-0015).
@@ -698,6 +741,51 @@ The first nine entries were found in an end-to-end sidecar-mode test on
   and API Gateway rejected it as an invalid issuer. `gip deploy quota` now
   uses `oidc_issuer_url` for generic profiles, as the auth stack already did.
   Profiles without it keep the previous value.
+- A model ID with no rate in `shared/pricing.py` (one that names no Claude
+  family and is not an OpenAI model or an application inference profile, for
+  example an Amazon Nova, Meta Llama or Qwen ID, or an invocation log record
+  without a model ID) was priced at Claude Sonnet rates with no log line. The
+  quota monitor and the metering processor now log one warning per model ID
+  per function instance (`"event": "unknown_model_default_family"`, with the
+  model ID cut to 256 characters, the policy and the rate family used), for
+  up to 1,000 distinct such IDs per function instance; the next one logs one
+  `unknown_model_warning_limit_reached` line, and later ones are priced the
+  same way without a line, because the quota monitor takes the model ID from
+  client telemetry. The same line is an embedded metric, `UnknownModelPriced`
+  in `GIP/Pricing` with a `FunctionName` dimension, and the quota-monitoring
+  and quota-metering stacks each gain an alarm on it for their own function
+  (counted in `assets/docs/RESOURCE_INVENTORY.md`).
+  A new `UnknownModelPolicy`
+  parameter on both stacks chooses the rates for such IDs: `default_family`
+  (the default, Claude Sonnet rates as before), `zero_and_warn` (zero, so the
+  usage never counts toward a USD budget) or `max_family_and_warn` (the highest
+  short-context rate per token type in the price table, today the Claude Opus
+  4 / 4.1 rates).
+  A model ID that has a rate keeps its family and rates under every policy.
+  The Athena analytics views keep their own rates: they still price these
+  models at Sonnet rates with no warning, and the parameter does not apply to
+  them. See
+  [Models without a known rate](assets/docs/QUOTA_MONITORING.md#models-without-a-known-rate).
+  Three older cases are unchanged and stay visible in the function logs only,
+  with no metric and no alarm: an OpenAI ID that is not in the rate table
+  (priced at the GPT-6 Astra US Geo rate, `unpriced_openai_model`), a legacy
+  model past its extended-access date with no premium configured (priced at
+  its standard rate, `unpriced_extended_access`) and an application inference
+  profile ARN (priced at 0).
+  The alarms and the metric are not live-tested.
+  **Upgrade note.** Redeploy the quota stack, and the metering stacks if you
+  use them, to get the parameter, the alarms and the new function code. With
+  nothing else changed, every cost figure and budget decision stays the same.
+  What changes is that a model without a rate now writes a warning line to the
+  function's log, and the quota stack's alarm notifies the quota alert topic
+  when the function first prices such a model, and again only after the alarm
+  has returned to OK (the metering alarm notifies `AlarmTopicArn` when set).
+  `gip deploy quota` and
+  `gip deploy metering` do not pass `UnknownModelPolicy`, so a value set on the
+  stack returns to `default_family` the next time either command updates it.
+- `QUICK_START.md` named the APAC inference-profile prefix `ap.`; it is `apac.`.
+  `assets/docs/MULTI_ACCOUNT.md` cited template and source line numbers that had
+  moved; it now names the parameter, statement, resource or function instead.
 
 ### Known limitations
 
@@ -895,57 +983,5 @@ The first nine entries were found in an end-to-end sidecar-mode test on
   before `cd vendor/aws-samples/anthropic-on-aws/claude-apps-gateway` (needs
   `git`, `jq`, github.com). Rollback: check out the previous `UPSTREAM.json`,
   `--clean`, fetch. The committed mirror had drifted from the recorded pin
-  (two example JWT secrets rewritten by the round-2 secrets pass); the fetch
+  (two example JWT secrets rewritten by an earlier secrets cleanup); the fetch
   restores upstream's exact bytes.
-
-## [2.5.2-beta] — 2026-07-03 to 2026-07-07
-
-Summarized from git history `v2.5.1-beta.27..v2.5.2-beta.8`.
-
-### Added
-
-- package: `--prepare-offline` flag for air-gapped builds (#753).
-- Declarative `extra_files` for package + distribute (#744).
-
-### Fixed
-
-- quota: aggregate token usage with `sum_over_time`, not `increase`
-  (delta metric) (#754).
-- quota: price cache-write (`cacheCreation`) tokens in the cost estimate (#756).
-- quota: cost-based enforcement reads the correct DynamoDB attributes (#748).
-- otel: resolve OIDC provider type before `--get-monitoring-token` so silent
-  bearer refresh works (#749).
-- init: users can set `max_session_duration` and it is retained on re-run (#745).
-
-## [2.5.1-beta] — 2026-07-01 to 2026-07-03
-
-Summarized from git history `v2.5.0-beta.145..v2.5.1-beta.27`
-(v2.5.1 released 2026-07-03).
-
-### Added
-
-- `ccwb doctor` — one-command troubleshooting (#704).
-- Web search: AgentCore web search gateway wired into `ccwb deploy`/`destroy`
-  (#641), injected into the Cowork MDM config (#647), delivered via the
-  bootstrap config response (#708), with an init-wizard opt-in (#717).
-- Claude Desktop dynamic config delivery + organization plugin distribution
-  (#706).
-- models: Claude Sonnet 5 support (#729); EU CRIS profiles for Opus 4.8 and
-  Opus 4.7 (#734, #738).
-- dashboard: per-user cost/token panels on the Cowork dashboard (#740);
-  Avg Cost Per Turn panel (#741).
-
-### Fixed
-
-- cowork: generate Bedrock bearer token for `inferenceCredentialHelper` (#733).
-- deploy: pass profile tags to CloudFormation stacks (#730).
-- idc: recover IDC sign-in in-session instead of failing fast (#731).
-
-### Documentation
-
-- WEB_SEARCH.md usage and deployment guide (#644); AgentCore Gateway web
-  search for Claude Cowork (#648).
-- Per-stack AWS resource inventory for SCP planning (#416).
-- Proxy mode marked experimental; bootstrap recommended for Claude Desktop
-  telemetry (#736); clarified Claude Desktop supports native `otlpHeaders`
-  (#659); demoted the claude-bedrock launcher to optional (#732).

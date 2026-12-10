@@ -301,7 +301,7 @@ class TestQuotaPolicyCostLimits:
 
     Previously USD budgets were written to DynamoDB as raw attributes outside
     the dataclass, so get_policy/export/import silently dropped them and the
-    check Lambda read attribute names that CRUD never wrote (issue #748 class
+    check Lambda read attribute names that CRUD never wrote (a whole class
     of bugs)."""
 
     def test_dataclass_dynamodb_roundtrip(self):

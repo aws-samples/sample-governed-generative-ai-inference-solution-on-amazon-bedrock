@@ -1,5 +1,5 @@
 # ABOUTME: Deploy parameter matrix tests — verifies all profile mode × stack combinations don't crash
-# ABOUTME: Catches the #1 failure class: deploy parameter resolution errors (#287, #439, #440, #454)
+# ABOUTME: Catches the #1 failure class: deploy parameter resolution errors
 
 """Deploy parameter matrix tests.
 
@@ -9,10 +9,10 @@ crashing. They don't deploy anything — they test the parameter resolution
 logic that has caused the most production failures.
 
 Bugs this prevents:
-- #287: Quota stack crash when SSO disabled (invalid JWT issuer URL)
-- #439: MetricsTableArn dependency on removed resource
-- #440: Default quota policy not seeded after refactor
-- #454: Quota monitoring stack deploy fails when SSO disabled
+- Quota stack crash when SSO disabled (invalid JWT issuer URL)
+- MetricsTableArn dependency on removed resource
+- Default quota policy not seeded after refactor
+- Quota monitoring stack deploy fails when SSO disabled
 """
 
 import dataclasses
@@ -168,9 +168,9 @@ _CENTRAL_ONLY_STACKS = {"networking", "monitoring", "cowork-dashboard", "analyti
 
 
 class TestSidecarStackSelection:
-    """Regression tests for the sidecar deploy gate (#438 / #338 regression).
+    """Regression tests for the sidecar deploy gate (lost in the Go rewrite).
 
-    PR #338 (Go rewrite) refactored deploy.py's stack selection and dropped the
+    The Go rewrite refactored deploy.py's stack selection and dropped the
     ``monitoring_mode == "central"`` gate, so `gip deploy` scheduled the entire
     central stack (VPC + ECS + ALB + Athena) even for sidecar profiles. That
     fails in accounts that disallow new VPCs. These tests pin the correct stacks

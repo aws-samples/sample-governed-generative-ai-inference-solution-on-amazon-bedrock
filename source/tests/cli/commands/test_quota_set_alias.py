@@ -3,8 +3,8 @@
 
 """Tests for the unified 'quota set' command alias.
 
-Addresses #634 comment: users expect 'gip quota set user@co.com --budget 50'
-syntax as documented in PR #633, but only set-user/set-group/set-default existed.
+Users expect 'gip quota set user@co.com --budget 50'
+syntax as documented, but only set-user/set-group/set-default existed.
 """
 
 from unittest.mock import MagicMock, patch

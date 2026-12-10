@@ -1,7 +1,7 @@
 # ABOUTME: Structural parity tests across the six OIDC bedrock-auth-* CloudFormation templates
 # ABOUTME: Pins every template to the okta reference; provider differences are asserted via EXCEPTIONS
 
-"""Anti-drift parity tests for the OIDC auth templates (AXIOMS A1).
+"""Anti-drift parity tests for the OIDC auth templates (ADR-0012, Decision 2).
 
 The six bedrock-auth-{okta,azure,auth0,google,generic,cognito-pool}.yaml
 templates are intentionally parallel. This test canonicalizes each template

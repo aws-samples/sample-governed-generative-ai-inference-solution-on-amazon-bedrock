@@ -1,5 +1,5 @@
 # ABOUTME: Tests for identity pool name validation (length + format)
-# ABOUTME: Prevents issue #86 (target group name >32 chars)
+# ABOUTME: Prevents a target group name over 32 characters
 
 """Tests for validate_identity_pool_name."""
 

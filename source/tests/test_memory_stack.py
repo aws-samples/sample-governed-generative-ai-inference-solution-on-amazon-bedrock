@@ -1,4 +1,4 @@
-# ABOUTME: Template contract tests for deployment/infrastructure/memory-stack.yaml (E-G2, ADR-0016)
+# ABOUTME: Template contract tests for deployment/infrastructure/memory-stack.yaml (ADR-0016)
 # ABOUTME: Covers params/conditions/mode pinning, IAM namespacePath scoping, and the actorId-not-a-tool-argument invariant
 
 """Contract tests for the AgentCore Memory stack template.
@@ -25,7 +25,7 @@ def _memory_template() -> dict:
 
 
 def test_memory_scopes_default_disabled():
-    """Content-bearing features are opt-in (A3/A7): both scopes default off."""
+    """Content-bearing features are opt-in: both scopes default off."""
     params = _memory_template()["Parameters"]
     assert params["EnableUserMemory"]["Default"] == "false"
     assert params["EnableOrgMemory"]["Default"] == "false"
@@ -38,7 +38,7 @@ def test_memory_mode_defaults_to_extracted_only():
 
 
 def test_raw_event_retention_bounds():
-    """3-day floor is the service minimum; 365 the service maximum (R9 F10)."""
+    """3-day floor is the service minimum; 365 the service maximum."""
     params = _memory_template()["Parameters"]
     retention = params["RawEventRetentionDays"]
     assert retention["Default"] == 30
@@ -63,7 +63,7 @@ def test_deploy_gate_defaults_to_log_only():
 
 def test_gateway_identifier_is_plain_string_parameter():
     """Second target from a separate stack: GatewayIdentifier is a plain String
-    parameter (R9 F17), never a GetAtt into the websearch stack."""
+    parameter, never a GetAtt into the websearch stack."""
     template = _memory_template()
     assert template["Parameters"]["GatewayIdentifier"]["Type"] == "String"
     target = template["Resources"]["MemoryTarget"]["Properties"]
@@ -80,7 +80,7 @@ def test_at_least_one_scope_rule():
 
 def test_memory_name_derives_from_identity_pool_name_with_underscores():
     """Name is replacement-on-update: stable IdentityPoolName seed, hyphens
-    converted to underscores (Name pattern forbids hyphens — R9 risk 7)."""
+    converted to underscores (Name pattern forbids hyphens)."""
     memory = _memory_template()["Resources"]["ToolsMemory"]
     assert memory["Type"] == "AWS::BedrockAgentCore::Memory"
     name = memory["Properties"]["Name"]
@@ -95,7 +95,7 @@ def test_extracted_only_pins_event_expiry_to_service_minimum():
 
 
 def test_encryption_key_set_from_day_one():
-    """EncryptionKeyArn is replacement-on-update (R9 F10): always set —
+    """EncryptionKeyArn is replacement-on-update: always set —
     supplied CMK or the stack-managed one."""
     template = _memory_template()
     memory = template["Resources"]["ToolsMemory"]["Properties"]
@@ -120,7 +120,7 @@ def test_strategies_are_scope_conditional_with_expected_namespaces():
     assert org_entries[0]["SemanticMemoryStrategy"]["Namespaces"] == ["org/knowledge"]
 
 
-# --- IAM: fleet-level namespace scoping (R9 F12) ---
+# --- IAM: fleet-level namespace scoping ---
 
 
 def _tools_role_statements() -> list:
@@ -131,7 +131,7 @@ def _tools_role_statements() -> list:
 
 def test_tools_role_scopes_reads_by_namespace_path():
     """Retrieval actions carry bedrock-agentcore:namespacePath conditions:
-    user reads confined to users/*, org reads to org/* (R9 F12)."""
+    user reads confined to users/*, org reads to org/*."""
     statements = _tools_role_statements()
     by_sid = {s["Sid"]: s for s in statements}
     user_reads = by_sid["UserNamespaceReads"]
@@ -152,7 +152,7 @@ def test_tools_role_write_actions_split_by_scope():
 
 
 def test_gateway_invoke_granted_via_resource_policy():
-    """The websearch stack stays untouched (A1): invoke permission for its
+    """The websearch stack stays untouched (new features are additive): invoke permission for its
     execution role is granted from THIS stack via a Lambda resource policy."""
     permission = _memory_template()["Resources"]["MemoryToolsInvokePermission"]["Properties"]
     assert permission["Action"] == "lambda:InvokeFunction"
@@ -169,7 +169,7 @@ def _inline_tools() -> list:
 
 
 def test_no_tool_accepts_an_identity_argument():
-    """R9 F8: Lambda targets receive no JWT claims, so a client-supplied
+    """Lambda targets receive no JWT claims, so a client-supplied
     actor/user id can never be trusted — no tool schema may declare one."""
     forbidden_fragments = ("actor", "user_id", "userid", "email", "sub")
     tools = _inline_tools()
@@ -216,7 +216,7 @@ def test_cfn_lint_suppressions_present_for_schema_lag():
         assert "E3002" in ignore
 
 
-# --- Sweeper (extracted-only mode) + fail-visible alarms (A5) ---
+# --- Sweeper (extracted-only mode) + fail-visible alarms ---
 
 
 def test_sweeper_resources_only_in_extracted_only_mode():
@@ -233,7 +233,7 @@ def test_sweeper_resources_only_in_extracted_only_mode():
 
 
 def test_sweeper_dlq_uses_the_aws_managed_sqs_key():
-    """Round-3 D9: KmsMasterKeyId with alias/aws/sqs, not MemoryKmsKey (that
+    """KmsMasterKeyId with alias/aws/sqs, not MemoryKmsKey (that
     key is conditional on CreateKmsKey, the queue on IsExtractedOnly)."""
     queue = _memory_template()["Resources"]["MemorySweeperDLQ"]
     assert queue["Condition"] == "IsExtractedOnly"
@@ -250,7 +250,7 @@ def test_sweeper_runs_daily_with_24h_window():
 
 
 def test_three_alarms_and_fail_visible_sweeper_watchdog():
-    """A5: three Lambda alarms; the sweeper watchdog breaches on missing data
+    """Fail visibly: three Lambda alarms; the sweeper watchdog breaches on missing data
     so a silently-dead schedule still raises."""
     resources = _memory_template()["Resources"]
     alarms = [k for k, v in resources.items() if v["Type"] == "AWS::CloudWatch::Alarm"]

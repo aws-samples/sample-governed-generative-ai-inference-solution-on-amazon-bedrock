@@ -247,8 +247,8 @@ uploaded.
     "claude-code": { "pluginName": "org-code-review" }
   },
 
-  // ---- Reserved hooks (R15 contract): eval gating + model-forked skills.
-  // Validated now, acted on by the eval lane (E-S3). Safe to omit.
+  // ---- Reserved hooks: eval gating + model-forked skills.
+  // Validated now, acted on by `gip skills eval` (ADR-0023). Safe to omit.
   "model_compat": [                  // one row per model family
     { "model_family": "claude-sonnet-4-5",
       "model_ids": ["us.anthropic.claude-sonnet-4-5-20250929-v1:0"],
@@ -260,7 +260,7 @@ uploaded.
   "evals": {                         // pointers only; scores live in S3, never in the record
     "suite_ref": "s3://…/evals/code-review/suite.yaml",
     "latest_score_ref": "s3://…/evals/code-review/1.2.0/scores.json",
-    "gate": { "min_score": null }    // curator may require a score before approval (E-S3)
+    "gate": { "min_score": null }    // curator may require a score before approval
   }
 }
 ```

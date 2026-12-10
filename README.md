@@ -2,6 +2,8 @@ This sample is provided for illustration purposes. It represents a baseline impl
 
 # Governed generative AI inference solution on Amazon Bedrock
 
+> **[Arrived from the AWS blog post? Read this first.](assets/docs/BLOG_COMPANION.md)** It lists where the post and this repository differ, and what to do about each difference.
+
 A modular sample that deploys a shared set of identity, policy, and usage controls for supported generative AI clients that invoke models in Amazon Bedrock, using serverless and native AWS services. Supported clients fall into three groups: **internal products** where LLMs are embedded (any app using the AWS SDK), **desktop AI apps** such as Claude Cowork and Claude Desktop, and **CLI coding harnesses** such as Claude Code, ChatGPT Work and Codex, OpenCode, Aider, and Pi.
 
 Governance controls such as SSO identity, optional per-user budgets in dollars or tokens, cost attribution, model governance, and telemetry are enforced **below the app layer** (IAM, STS, optional quota-gated credential issuance, and optional Bedrock invocation-log metering). Supported clients that use a configured integration path can use the controls you enable; [Harnesses Guide](assets/docs/HARNESSES.md) lists which clients the sample covers.
@@ -395,11 +397,13 @@ See [QUICK_START.md](QUICK_START.md#platform-builds) for build configuration.
 
 ### Identity Provider Setup
 
+Only Amazon Cognito has a recorded live run as the identity provider; see the Live-tested column of the [IdP Requirements Contract](assets/docs/providers/README.md).
+
+- [AWS Cognito User Pool](assets/docs/providers/cognito-user-pool-setup.md) (reference provider)
 - [Okta](assets/docs/providers/okta-setup.md)
 - [Microsoft Entra ID](assets/docs/providers/microsoft-entra-id-setup.md)
 - [Auth0](assets/docs/providers/auth0-setup.md)
 - [Google](assets/docs/providers/google-oidc-setup.md)
-- [AWS Cognito User Pool](assets/docs/providers/cognito-user-pool-setup.md)
 - [AWS IAM Identity Center](assets/docs/providers/iam-identity-center-setup.md)
 - [Generic OIDC (PingFederate, Keycloak, ForgeRock, etc.)](assets/docs/providers/generic-oidc-setup.md)
 - [IdP Requirements Contract](assets/docs/providers/README.md) - Claims and endpoints any compliant IdP must provide

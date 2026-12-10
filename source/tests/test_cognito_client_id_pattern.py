@@ -1,4 +1,4 @@
-"""Regression test for issue #141: CognitoUserPoolClientId AllowedPattern too strict."""
+"""Regression test: CognitoUserPoolClientId AllowedPattern too strict."""
 
 import re
 from pathlib import Path

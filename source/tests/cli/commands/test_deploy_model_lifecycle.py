@@ -1,7 +1,7 @@
 # ABOUTME: Tests for `gip deploy model-lifecycle` dispatch, tracked-model seeding, and region selection
 # ABOUTME: Covers VALID/DESTROYABLE registration, opt-in gating, compute_tracked_models, lifecycle_check_regions
 
-"""Deploy-side tests for the model-lifecycle stack (E-S2 / R14 §2.3).
+"""Deploy-side tests for the model-lifecycle stack.
 
 The stack is opt-in (`model_lifecycle_enabled`), leaf-level (destroy before
 quota, whose SNS topic it may reference), and seeded at deploy time: the
@@ -158,7 +158,7 @@ def _deploy_lifecycle_stack(profile, quota_outputs) -> dict[str, str]:
 
 
 class TestQuotaTopicReuse:
-    """gip deploy reuses the quota stack's alert topic (R14 §2.3). That topic is
+    """gip deploy reuses the quota stack's alert topic. That topic is
     KMS-encrypted (security review), so the check Lambda can only publish if the
     template also receives the key ARN (AlertTopicKmsKeyArn -> a kms grant on
     LifecycleCheckRole). These pin the CLI side of that contract."""
@@ -270,7 +270,7 @@ class TestLifecycleCheckRegions:
         assert lifecycle_check_regions(_profile(allowed_bedrock_regions=[])) == ["us-east-1"]
 
     def test_govcloud_regions_filtered_from_commercial_deployment(self):
-        """GovCloud lifecycle is only visible from GovCloud (R14 §1.2) — don't poll it from commercial."""
+        """GovCloud lifecycle is only visible from GovCloud — don't poll it from commercial."""
         profile = _profile(allowed_bedrock_regions=["us-east-1", "us-gov-west-1"])
         assert lifecycle_check_regions(profile) == ["us-east-1"]
 

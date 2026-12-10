@@ -6,14 +6,14 @@ Profile-driven end-to-end testing across authentication flows, operating systems
 
 Windows and macOS receive extra testing attention due to historical platform-specific issues:
 
-| Issue | Platform | Problem |
-|-------|----------|---------|
-| #427 | Windows | `install.bat` syntax errors (`& was unexpected`) |
-| #428 | Windows | CRLF line endings in generated `.sh` scripts |
-| #349 | macOS | Keychain integration failures |
-| #567 | Windows | `.cmd` fallback not invoking `.ps1` correctly |
-| #649 | Windows | DPAPI keyring retrieval taking 10-17s |
-| #664 | macOS | ARM64 binary detection / Rosetta fallback |
+| Platform | Problem |
+|----------|---------|
+| Windows | `install.bat` syntax errors (`& was unexpected`) |
+| Windows | CRLF line endings in generated `.sh` scripts |
+| macOS | Keychain integration failures |
+| Windows | `.cmd` fallback not invoking `.ps1` correctly |
+| Windows | DPAPI keyring retrieval taking 10-17s |
+| macOS | ARM64 binary detection / Rosetta fallback |
 
 Profiles 13-16 specifically target these platforms with stress scenarios (keyring chunking under load, sidecar monitoring, quota enforcement). For a quick cross-platform check before merging, run profile 01 (Linux) and profile 04 (Windows).
 
@@ -102,10 +102,10 @@ pytest tests/e2e/ --profile 09-passthrough-linux-none --co
 
 ## Continuous integration
 
-The upstream project runs this harness in a GitHub Actions matrix that assumes an AWS
-role through GitHub OIDC. That workflow is not included in this sample; run the tests
-locally as shown above. If you add CI in your fork, scope the role's trust policy to your
-fork and a protected environment, and grant least privilege instead of PowerUserAccess.
+A GitHub Actions matrix that assumes an AWS role through GitHub OIDC can run this
+harness. That workflow is not included in this sample; run the tests locally as shown
+above. If you add CI for them, scope the role's trust policy to your repository and a
+protected environment, and grant least privilege instead of PowerUserAccess.
 
 ## Cost Estimate
 

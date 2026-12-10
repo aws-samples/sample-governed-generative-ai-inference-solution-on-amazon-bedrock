@@ -1,4 +1,4 @@
-"""Regression tests for PR #429 (Windows fixes) and #441 (OTEL latency).
+"""Regression tests for Windows fixes and OTEL latency.
 
 These tests verify the specific bug fixes introduced in these PRs don't
 regress, covering:
@@ -17,7 +17,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 # ---------------------------------------------------------------------------
-# OTEL cache: empty dict {} is a valid cache hit (#441)
+# OTEL cache: empty dict {} is a valid cache hit
 # ---------------------------------------------------------------------------
 
 
@@ -134,7 +134,7 @@ class TestOtelEmptyHeadersCache:
 
 
 # ---------------------------------------------------------------------------
-# OTEL STS: timeout prevents per-turn stalls (#441)
+# OTEL STS: timeout prevents per-turn stalls
 # ---------------------------------------------------------------------------
 
 
@@ -222,7 +222,7 @@ class TestOtelStsTimeout:
 
 
 # ---------------------------------------------------------------------------
-# OTEL cache: atomic write with os.replace (#441)
+# OTEL cache: atomic write with os.replace
 # ---------------------------------------------------------------------------
 
 
@@ -276,7 +276,7 @@ class TestOtelCacheAtomicWrite:
 
 
 # ---------------------------------------------------------------------------
-# Keyring: chunk boundary edge cases (#429)
+# Keyring: chunk boundary edge cases
 # ---------------------------------------------------------------------------
 
 
@@ -389,7 +389,7 @@ class TestKeyringChunkBoundary:
 
 
 # ---------------------------------------------------------------------------
-# Model alias: tier resolution (#278)
+# Model alias: tier resolution
 # ---------------------------------------------------------------------------
 
 
@@ -477,7 +477,7 @@ class TestModelAliasResolution:
 
 
 # ---------------------------------------------------------------------------
-# OAuth port race condition (#429)
+# OAuth port race condition
 # ---------------------------------------------------------------------------
 
 

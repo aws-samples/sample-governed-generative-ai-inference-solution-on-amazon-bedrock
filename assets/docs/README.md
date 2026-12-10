@@ -19,7 +19,7 @@ Choose your IdP and follow the setup guide before running `gip init`:
 | **AWS IAM Identity Center (SSO)** | [iam-identity-center-setup.md](./providers/iam-identity-center-setup.md) |
 | **Any other OIDC IdP** | [generic-oidc-setup.md](./providers/generic-oidc-setup.md) + the [IdP Requirements Contract](./providers/README.md) |
 
-Not sure what your IdP must provide? The [IdP Requirements Contract](./providers/README.md) is the one-page spec of every claim the platform consumes and what breaks without it.
+Not sure what your IdP must provide? The [IdP Requirements Contract](./providers/README.md) is the one-page spec of every claim the platform consumes and what breaks without it. Its Live-tested column shows which of these providers have a recorded live run; a provider marked No has none, so test sign-in with your own tenant before a pilot.
 
 ### Step 2 — Choose and deploy one path
 
@@ -46,7 +46,7 @@ Once you have your IdP **provider domain** and **client ID**, pick your path:
 - **[GUARDRAILS.md](./GUARDRAILS.md)** — Optional account-level Amazon Bedrock Guardrails enforcement across configured Bedrock regions
 - **[APPS_GATEWAY.md](./APPS_GATEWAY.md)** — Recommended Claude-apps architecture: Anthropic's self-hosted Claude apps gateway on ECS Fargate (server-side model access, managed settings, and spend caps; no per-developer AWS credentials)
 - **[MCP_GATEWAY.md](./MCP_GATEWAY.md)** — How to extend the AgentCore MCP gateway from web search and memory to internal APIs/tools without trusting client-supplied identity
-- **[adr/](./adr/README.md)** — Architecture Decision Records: why this fork's major decisions were made, with alternatives considered and evidence
+- **[adr/](./adr/README.md)** — Architecture Decision Records: why the platform's major decisions were made, with alternatives considered and evidence
 
 ## Operations
 

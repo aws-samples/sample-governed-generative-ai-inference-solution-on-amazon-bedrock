@@ -63,7 +63,7 @@ checks do not depend on the installed fonts. Regenerate the glyph table only whe
 `build.py` prints the counts, canvas and readability figures for each diagram. Each PNG was also inspected visually
 after rendering with rsvg-convert 2.62.3.
 
-## Review response (DIAGRAM-REVIEW.md, 2026-09-25)
+## Review response
 
 | # | Response |
 |---|---|

@@ -1,5 +1,5 @@
 # ABOUTME: Tests that install.bat configures AWS profiles without depending on AWS CLI
-# ABOUTME: Regression test for issue #592 (false success when aws not found)
+# ABOUTME: Regression test: false success when aws not found
 
 """Tests for install.bat AWS CLI handling logic."""
 

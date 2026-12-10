@@ -8,8 +8,8 @@ Quota enforcement happens when the credential-process exchanges tokens for AWS
 credentials — browser auth and every silent refresh
 (`assets/docs/QUOTA_MONITORING.md:656-668` "Enforcement Timing"). A blocked
 user's live STS session keeps working until expiry, so the enforcement gap is
-bounded by `max_session_duration` (configurable since `ff270be`, #745). The
-question, sharpened by REVIEW finding #3, was whether hardening should move
+bounded by `max_session_duration` (configurable per profile). The
+question, sharpened by `HARDENING_REVIEW.md` finding #3, was whether hardening should move
 enforcement inline into the request path.
 
 ## Decision
@@ -55,4 +55,4 @@ remains at credential issuance and periodic re-check … that gap is bounded by
 - `assets/docs/QUOTA_MONITORING.md:656-668`, `:768`.
 - `assets/docs/designs/server-side-metering-design.md:25-28`, §8.
 - `assets/docs/APPS_GATEWAY.md`; pinned AWS Samples gateway CDK; `assets/docs/RUNBOOKS.md` §2.
-- Commit `ff270be` (#745, `max_session_duration`).
+- `max_session_duration` in `source/governed_inference_platform/config.py`.

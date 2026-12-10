@@ -3,8 +3,7 @@
 Last reviewed: 2026-08-15.
 
 This is the durable list of work that is **known incomplete** in this repository. It exists so that
-a reader can tell the difference between "not built" and "built but undocumented", without needing
-access to the internal delivery ledger used during development (which is not published here).
+a reader can tell the difference between "not built" and "built but undocumented".
 
 Items are removed from this file when they are done, not marked done in place.
 

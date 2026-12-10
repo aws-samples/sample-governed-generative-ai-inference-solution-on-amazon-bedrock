@@ -7,7 +7,7 @@ Validates that ``_select_full_deploy_stacks()`` returns the correct ordered
 stack list for every supported profile combination (sidecar/central ×
 OIDC/IDC/none × quota on/off × analytics on/off) WITHOUT deploying anything.
 
-Prevents regressions like #690 where sidecar mode incorrectly scheduled
+Prevents regressions like the one where sidecar mode incorrectly scheduled
 central infrastructure (VPC/ECS/ALB) due to a missing mode gate.
 """
 
@@ -548,7 +548,7 @@ class TestModelLifecycleStackSelection:
         assert "model-lifecycle" not in _stack_types(command, profile)
 
     def test_model_lifecycle_independent_of_quota_and_auth(self, command):
-        """Unlike metering, lifecycle alerts don't require quota or per-user identity (A3-style standalone)."""
+        """Unlike metering, lifecycle alerts don't require quota or per-user identity (the stack stands alone)."""
         profile = _base_profile(
             monitoring_mode="sidecar",
             auth_type="none",

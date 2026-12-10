@@ -561,7 +561,7 @@ class TestBedrockAuthGenericTemplate:
         assert partition_found, "Bedrock ARNs must use ${AWS::Partition} for GovCloud support"
 
 
-# --- Wave 3 CFN security fixes (REVIEW E-R3, fix-this-wave F-1..F-6) ---
+# --- CFN security fixes from the hardening review ---
 
 INFRA_DIR = Path(__file__).parent.parent.parent / "deployment" / "infrastructure"
 
@@ -1022,7 +1022,7 @@ class TestCodeBuildRoleLogsScoped:
 
 
 class TestCodeBuildArtifactEncryption:
-    """Round-3 R32-R34 (CKV_AWS_78 / CODEBUILD_ENCRYPTION_KEY_RULE): artifacts
+    """Scan findings CKV_AWS_78 / CODEBUILD_ENCRYPTION_KEY_RULE: artifacts
     are written with SSE-KMS under the AWS-managed aws/s3 key (CodeBuild's own
     default, made explicit). EncryptionDisabled must stay absent; its key
     policy covers every principal in the account through S3, so no kms:*
@@ -1053,7 +1053,7 @@ class TestCodeBuildArtifactEncryption:
 
 
 class TestLogBucketDeliveryPolicies:
-    """Round-3 D8 content fix: three server-access-log destination buckets had
+    """Three server-access-log destination buckets had
     no bucket policy, so with Object Ownership enforced (S3 default since
     2023) log delivery was silently dropped. Each now grants
     logging.s3.amazonaws.com s3:PutObject on the source bucket's prefix,

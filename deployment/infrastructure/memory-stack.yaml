@@ -6,8 +6,8 @@ Description: >-
   'extracted-only': raw conversational events are retained at most 3 days (the
   service minimum for EventExpiryDuration) and a daily sweeper deletes events
   older than the extraction window; only extracted facts/preferences persist.
-  CONTENT WARNING: this stack stores conversation-derived content (axiom A3 —
-  opt-in, isolated, erasable). See assets/docs/MEMORY.md for the data
+  CONTENT WARNING: this stack stores conversation-derived content (design
+  principle: opt-in, isolated, erasable). See assets/docs/MEMORY.md for the data
   classification and erasure procedures.
 
 Metadata:
@@ -61,7 +61,7 @@ Parameters:
     Description: >-
       Enable per-user memory (userPreference + semantic strategies on
       users/{actorId}/... namespaces, plus the memory_store / memory_retrieve
-      tools). Disabled by default (axiom A3/A7).
+      tools). Disabled by default (content-bearing features are opt-in).
 
   EnableOrgMemory:
     Type: String
@@ -70,7 +70,7 @@ Parameters:
     Description: >-
       Enable shared organizational knowledge (semantic strategy on the
       org/knowledge namespace, plus the org_knowledge_search /
-      org_knowledge_add tools). Disabled by default (axiom A3/A7).
+      org_knowledge_add tools). Disabled by default (content-bearing features are opt-in).
 
   MemoryMode:
     Type: String
@@ -147,8 +147,8 @@ Conditions:
   HasAlarmTopic: !Not [!Equals [!Ref AlarmTopicArn, '']]
 
 Resources:
-  # Dedicated CMK when the deployer does not bring one (axiom A3: CMK
-  # encryption where supported). Created before first Memory deploy because
+  # Dedicated CMK when the deployer does not bring one (content-bearing
+  # features use CMK encryption where supported). Created before first Memory deploy because
   # EncryptionKeyArn is replacement-on-update.
   MemoryKmsKey:
     Type: AWS::KMS::Key
@@ -186,17 +186,17 @@ Resources:
       AliasName: !Sub 'alias/${AWS::StackName}-memory'
       TargetKeyId: !Ref MemoryKmsKey
 
-  # The memory store. Name and EncryptionKeyArn are REPLACEMENT-ON-UPDATE
-  # (R9 F10): the name derives from IdentityPoolName (stable across stack
+  # The memory store. Name and EncryptionKeyArn are REPLACEMENT-ON-UPDATE:
+  # the name derives from IdentityPoolName (stable across stack
   # operations) with hyphens converted to underscores (the Name pattern
-  # ^[a-zA-Z][a-zA-Z0-9_]{0,47}$ forbids hyphens — R9 risk 7).
+  # ^[a-zA-Z][a-zA-Z0-9_]{0,47}$ forbids hyphens).
   ToolsMemory:
     Type: AWS::BedrockAgentCore::Memory
     # The BedrockAgentCore Memory/GatewayTarget resource schemas are newer
     # than the spec bundled with current cfn-lint (same lag as the websearch
     # Connector target). Suppress the affected checks locally until the
     # cfn-lint resource spec catches up; shapes follow the CFN Template
-    # Reference (R9 F10/F11) and are validated against a live sandbox deploy.
+    # Reference and are validated against a live sandbox deploy.
     Metadata:
       cfn-lint:
         config:
@@ -210,7 +210,7 @@ Resources:
         Opt-in user/org memory for Governed Inference Platform on Amazon Bedrock. Stores
         conversation-derived content; see assets/docs/MEMORY.md.
       # extracted-only pins the 3-day service minimum (raw events cannot live
-      # shorter — R9 F10); the sweeper deletes them at T+24h. full mode uses
+      # shorter); the sweeper deletes them at T+24h. full mode uses
       # the configured retention.
       EventExpiryDuration: !If [IsExtractedOnly, 3, !Ref RawEventRetentionDays]
       EncryptionKeyArn: !If [HasKmsKey, !Ref KmsKeyArn, !GetAtt MemoryKmsKey.Arn]
@@ -264,7 +264,7 @@ Resources:
           PolicyDocument:
             Version: '2012-10-17'
             Statement:
-              # Fleet-level namespace scoping (R9 F12): the retrieval APIs
+              # Fleet-level namespace scoping: the retrieval APIs
               # honor bedrock-agentcore:namespacePath, so the role can only
               # read user and org paths — never other namespaces in the
               # account. Per-user isolation on top of this comes from the
@@ -378,11 +378,11 @@ Resources:
             - E3018
     Properties:
       # Plain-string GatewayIdentifier: a second target from a separate stack
-      # is supported by design (R9 F17) — the websearch template stays
-      # untouched (axiom A1).
+      # is supported by design, so the websearch template stays
+      # untouched (new features are additive).
       GatewayIdentifier: !Ref GatewayIdentifier
       Name: !Sub '${AWS::StackName}-memory'
-      Description: AgentCore Memory tools (user + org) — opt-in, content-bearing (A3)
+      Description: AgentCore Memory tools (user + org) — opt-in, content-bearing
       CredentialProviderConfigurations:
         - CredentialProviderType: GATEWAY_IAM_ROLE
       # F-008: No MetadataConfiguration is set because AgentCore rejects
@@ -471,8 +471,8 @@ Resources:
   # ============================================
 
   # Kinesis MemoryRecordCreated events do not reference the source raw event,
-  # so delete-after-extraction cannot be correlated (R9 F14). v1 is a daily
-  # scheduled purge of events older than the extraction window (R9 verdict).
+  # so delete-after-extraction cannot be correlated. v1 is a daily
+  # scheduled purge of events older than the extraction window.
   MemorySweeperRole:
     Type: AWS::IAM::Role
     Condition: IsExtractedOnly
@@ -498,7 +498,7 @@ Resources:
             Version: '2012-10-17'
             Statement:
               # Event APIs are actor/session-scoped (no namespace condition
-              # key documented for them — R9 F15); scoped to this memory ARN.
+              # key documented for them); scoped to this memory ARN.
               - Sid: PurgeRawEvents
                 Effect: Allow
                 Action:
@@ -586,7 +586,7 @@ Resources:
       SourceArn: !GetAtt MemorySweeperSchedule.Arn
 
   # ============================================
-  # Fail-visible alarms (axiom A5)
+  # Fail-visible alarms (failures must raise an alarm, never pass silently)
   # ============================================
 
   MemoryToolsErrorsAlarm:
@@ -626,7 +626,7 @@ Resources:
       TreatMissingData: notBreaching
       AlarmActions: !If [HasAlarmTopic, [!Ref AlarmTopicArn], !Ref 'AWS::NoValue']
 
-  # Fail-visible (A5): if the schedule stops firing the purge silently stops.
+  # Fail visibly: if the schedule stops firing the purge silently stops.
   # Missing data breaches so a disabled/broken rule raises the alarm.
   MemorySweeperNotRunningAlarm:
     Type: AWS::CloudWatch::Alarm

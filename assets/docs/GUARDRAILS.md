@@ -93,7 +93,7 @@ The content filters run on the Classic tier unless you opt in to the Standard ti
 
 ## Why Not IAM Header Enforcement
 
-R1 rejected IAM `bedrock:GuardrailIdentifier` as the primary path because unsupported harnesses cannot reliably attach Bedrock guardrail headers. That policy denies requests with no guardrail context key, which would brick Claude Code/OpenCode/Codex and the Claude apps gateway. See [ADR-0020](adr/0020-bedrock-guardrails-account-enforcement.md).
+IAM `bedrock:GuardrailIdentifier` was rejected as the primary path because unsupported harnesses cannot reliably attach Bedrock guardrail headers. That policy denies requests with no guardrail context key, which would brick Claude Code/OpenCode/Codex and the Claude apps gateway. See [ADR-0020](adr/0020-bedrock-guardrails-account-enforcement.md).
 
 ## Live Checks
 

@@ -215,7 +215,7 @@ func TestGetMCPAuthHeader_RefreshSucceedsWithoutAWSCreds(t *testing.T) {
 // TestGetMCPAuthHeader_EnvToken verifies the env-var token shortcut also works,
 // matching getMonitoringToken's GIP_MONITORING_TOKEN precedence. The env
 // token must be a valid (non-expired) JWT: GetMonitoringToken drops an expired or
-// unparseable env token (PR #602, jwt.IsTokenExpired) so callers fall through to
+// unparseable env token (jwt.IsTokenExpired) so callers fall through to
 // refresh rather than attaching a stale token — so this test supplies a real JWT
 // with a future exp.
 func TestGetMCPAuthHeader_EnvToken(t *testing.T) {

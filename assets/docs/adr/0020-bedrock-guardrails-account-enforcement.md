@@ -6,7 +6,7 @@ Accepted.
 
 ## Context
 
-Wave 3 R1 evaluated three guardrail paths for the governed inference platform: IAM `bedrock:GuardrailIdentifier`, standalone `ApplyGuardrail`, and account-level enforced guardrail configuration (an internal research memo). The platform supports multiple harnesses, including clients that cannot attach arbitrary Bedrock guardrail headers.
+The hardening pass evaluated three guardrail paths for the governed inference platform: IAM `bedrock:GuardrailIdentifier`, standalone `ApplyGuardrail`, and account-level enforced guardrail configuration. The platform supports multiple harnesses, including clients that cannot attach arbitrary Bedrock guardrail headers.
 
 ## Decision
 

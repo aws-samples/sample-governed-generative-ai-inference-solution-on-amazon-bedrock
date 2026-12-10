@@ -1,20 +1,20 @@
-# Contributing to Claude Code Advanced Patterns
+# Contributing to the example Claude Code plugins
 
-Thank you for your interest in contributing to the Claude Code Advanced Patterns repository! This guide will help you get started with contributing to the project.
+Thank you for your interest in contributing to the example Claude Code plugins in this repository! This guide will help you get started with contributing to the project.
 
 ## 🚀 Getting Started
 
 ### Fork and Clone
 
-1. Fork the repository on GitHub: https://github.com/aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock
-2. Clone your fork locally:
+1. Fork the repository on GitHub: https://github.com/aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock
+2. Clone your fork locally (replace `YOUR-USERNAME/YOUR-FORK` with your fork):
 ```bash
-git clone https://github.com/YOUR-USERNAME/guidance-for-claude-code-with-amazon-bedrock.git
-cd guidance-for-claude-code-with-amazon-bedrock
+git clone https://github.com/YOUR-USERNAME/YOUR-FORK.git
+cd YOUR-FORK
 ```
-3. Add the upstream remote:
+3. Add this repository as the upstream remote:
 ```bash
-git remote add upstream https://github.com/aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock.git
+git remote add upstream https://github.com/aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock.git
 ```
 
 ### Development Setup
@@ -134,7 +134,7 @@ git push origin feature/your-feature-name
 ```
 
 3. **Create a Pull Request** on GitHub:
-   - Go to https://github.com/aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock/tree/main/advanced-claude-code-patterns
+   - Go to https://github.com/aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock/pulls
    - Click "New Pull Request"
    - Select your fork and branch
    - Fill out the PR template with:
@@ -212,7 +212,7 @@ Before submitting your PR, ensure:
 
 ### Community Requests
 
-Check our [GitHub Issues](https://github.com/aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock/issues) for:
+Check our [GitHub Issues](https://github.com/aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock/issues) for:
 - Feature requests labeled `help wanted`
 - Bug reports labeled `good first issue`
 - Documentation needs labeled `documentation`
@@ -221,7 +221,7 @@ Check our [GitHub Issues](https://github.com/aws-solutions-library-samples/guida
 
 ### Questions and Discussions
 
-- Open a [GitHub Discussion](https://github.com/aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock/discussions) for:
+- Open a [GitHub Issue](https://github.com/aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock/issues) for:
   - General questions
   - Feature ideas
   - Best practices
@@ -269,7 +269,7 @@ Before submitting your PR, ensure you have:
 - [ ] Created a PR with detailed description
 - [ ] Responded to any review feedback
 
-Thank you for contributing to Claude Code Advanced Patterns! Your contributions help make AI-assisted development better for everyone.
+Thank you for contributing to the example plugins! Your contributions help make AI-assisted development better for everyone.
 
 ---
 

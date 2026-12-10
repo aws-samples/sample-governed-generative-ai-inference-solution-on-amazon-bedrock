@@ -8,7 +8,7 @@ extracted from CLAUDE_MODELS) and return structured diff results. No AWS
 calls are made from this module, which keeps it trivially testable with
 fixture responses and reusable from both the CLI command and the validation script.
 
-See REVIEW.md finding #13: the catalog is curated by hand, so drift against
+See HARDENING_REVIEW.md finding #13: the catalog is curated by hand, so drift against
 the live Bedrock APIs is expected over time. This module makes that drift
 visible; fixing it still requires a repo update.
 """
@@ -90,7 +90,7 @@ def parse_foundation_model_summaries(summaries: Iterable[dict]) -> list[dict]:
     public_extended_access_time, end_of_life_time — ISO strings or None).
     Date fields only appear on the API response after a model goes LEGACY;
     public_extended_access_time is optional even then (pre-Feb-2026 policy
-    models and provider discretion — R14 §1.1).
+    models and provider discretion).
     """
     models = []
     for m in summaries or []:
@@ -304,7 +304,7 @@ def collect_lifecycle_warnings(
 ) -> list[dict]:
     """Lifecycle warnings for LEGACY live models that the catalog actually ships.
 
-    R14 §1.7: `gip models check` previously surfaced lifecycle only for
+    `gip models check` previously surfaced lifecycle only for
     *uncatalogued* models — models the platform packages (catalog entries)
     never warned about legacy/premium/EOL. This joins live modelLifecycle
     data (status + dates) onto catalog base models.
@@ -417,7 +417,7 @@ def build_proposals(
     - ``new_profile``: a live CRIS profile for a base model the catalog already
       has, missing from that entry's profiles.
 
-    Per R14 §2.1, source_regions are derived from the regions that returned the
+    source_regions are derived from the regions that returned the
     profile (``seen_in_regions``, recorded by fetch_live_data). When that data
     is unavailable or the check covered a single geography, coverage is partial
     and flagged via ``source_regions_partial``.
@@ -590,7 +590,7 @@ class DriftReport:
     foundation_models: FoundationModelDiff
     profiles: ProfileDiff
     notes: list[str] = field(default_factory=list)
-    # Lifecycle warnings for catalog models observed LEGACY live (R14):
+    # Lifecycle warnings for catalog models observed LEGACY live:
     # informational — they do not affect in_sync / the exit code.
     lifecycle_warnings: list[dict] = field(default_factory=list)
 

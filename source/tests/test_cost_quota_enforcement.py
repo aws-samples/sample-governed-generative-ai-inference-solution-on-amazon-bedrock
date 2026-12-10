@@ -147,8 +147,8 @@ class TestLegacyPremiumPricing:
     Bedrock's provider-set extended-access premium is per-model and date-based
     (docs.aws.amazon.com/bedrock/latest/userguide/model-lifecycle.html). These
     tests pin: verified rates apply once the date passes, unverified premiums
-    fall back to standard rates WITH a structured warning (A5: degrade visibly,
-    never silently, never with invented numbers), and active models regress
+    fall back to standard rates WITH a structured warning (metering degrades
+    visibly, never silently and never with invented numbers), and active models regress
     nothing.
     """
 

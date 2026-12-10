@@ -1,5 +1,5 @@
 # ABOUTME: Tests that the Windows install.bat script has valid syntax and correct path references
-# ABOUTME: Regression coverage for issues #349 (line-break), #407 (binary not found), #356 (path errors)
+# ABOUTME: Regression coverage for line-break handling, binary-not-found and path errors
 
 """Regression tests for the Windows install.bat script embedded in package.py.
 
@@ -13,9 +13,9 @@ validate static properties that can be checked without actually running the .bat
 4. Error handling (errorlevel checks) present after each copy
 
 Bugs prevented:
-- #349: Line-break handling broke install.bat on some Windows locales
-- #407: Binary path resolution failed (credential-process.exe not found)
-- #356: binary_name variable unset caused silent install failure
+- Line-break handling broke install.bat on some Windows locales
+- Binary path resolution failed (credential-process.exe not found)
+- binary_name variable unset caused silent install failure
 """
 
 import re

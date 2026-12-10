@@ -997,7 +997,10 @@ OpenCode 2.2.5):**
    ID changed) returned `bedrock-ok` on `qwen.qwen3-coder-30b-a3b-v1:0`. Two
    `ConverseStream` records carried the user identity. Metering priced them at
    the default Sonnet rates ($3/$15 per 1M), with no warning, because no
-   open-weight family is configured.
+   open-weight family is configured. Since this run, the sample logs a warning
+   and publishes a metric when it prices such a model ID
+   ([Models without a known rate](QUOTA_MONITORING.md#models-without-a-known-rate));
+   that change has no live run.
 
 Findings: `gip deploy quota` failed for this generic issuer (the authorizer
 used `https://<domain>`) until the fix that uses `oidc_issuer_url`. The quota

@@ -1,5 +1,5 @@
 """
-Regression test for issue #655: Go credential-process quota warnings must fire
+Regression test: Go credential-process quota warnings must fire
 on all 4 auth paths, same as Python.
 
 Tests that _handle_quota_warning is called on every quota-check path in the
@@ -63,7 +63,7 @@ class TestQuotaWarningParity:
         assert "QUOTA WARNING" in captured.err
 
     def test_warning_fires_over_100_percent(self, mock_provider, capsys):
-        """Warning should fire when daily usage exceeds 100% (451.9% case from #655)."""
+        """Warning should fire when daily usage exceeds 100% (a reported 451.9% case)."""
         quota_result = {
             "allowed": True,
             "usage": {

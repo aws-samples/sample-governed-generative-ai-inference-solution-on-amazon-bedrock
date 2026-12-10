@@ -4,20 +4,20 @@ Status: Accepted; current entitlement design rejected after live validation · D
 
 ## Context
 
-REVIEW.md finding #5: the websearch gateway's `CUSTOM_JWT` authorizer validates
+HARDENING_REVIEW.md finding #5: the websearch gateway's `CUSTOM_JWT` authorizer validates
 only `aud == client_id` (`bedrock-agentcore-gateway.yaml`), so every user in the
 IdP application — including users with no Bedrock entitlement — can invoke the
 usage-billed search tool. There is also no per-user metering of search spend.
-Research lane R9 (an internal research memo) ranked the available
-authorization mechanisms for this gateway.
+A comparison of the available authorization mechanisms for this gateway
+ranked them as follows.
 
 ## Decision
 
 Attach a Cedar policy engine to the gateway, expressed entirely in the existing
-template (minimal diff, A1): new resources `AWS::BedrockAgentCore::PolicyEngine`
+template (minimal diff): new resources `AWS::BedrockAgentCore::PolicyEngine`
 + `AWS::BedrockAgentCore::Policy`, plus `PolicyEngineConfiguration` on
-`AWS::BedrockAgentCore::Gateway` — all no-interruption updates (R9 F3). Gated on
-a new optional `EntitledGroups` parameter (empty default = current behavior, A7)
+`AWS::BedrockAgentCore::Gateway` — all no-interruption updates. Gated on
+a new optional `EntitledGroups` parameter (empty default = current behavior)
 AND `AuthType=oidc` (Cedar principals are JWT-derived; IDC/SigV4 unchanged). One
 permit policy scoped to this gateway's ARN; Cedar's engine-level default-deny
 supplies the deny posture. The groups check mirrors the quota authorizer's
@@ -25,21 +25,21 @@ claim-name variance (`groups` or `cognito:groups`,
 `lambda-functions/quota_check/index.py:extract_groups_from_claims`) using
 set-intersection (`containsAny`). Staging: `PolicyMode` parameter maps to the
 engine's `LOG_ONLY` (default) | `ENFORCE` mode; the policy itself stays
-`ACTIVE` so the engine mode is the single switch. Cost: $0.000025/authz request
-(R9 F5); no standing charge.
+`ACTIVE` so the engine mode is the single switch. Cost: $0.000025/authz request;
+no standing charge.
 
 ## Alternatives considered
 
 - **Authorizer claim narrowing (`CustomClaims`)** — zero cost/latency,
   pure-CFN, but gateway-wide: cannot allow web search while denying other
   (future) targets per group, and offers no LOG_ONLY staging or decision
-  traces. R9 ranks it as a baseline layer, not the standalone fix. Rejected as
+  traces. The comparison ranks it as a baseline layer, not the standalone fix. Rejected as
   the primary mechanism; may be layered on later.
 - **Lambda REQUEST interceptor** — most expressive (can rewrite requests,
   inject server-derived identity into tool args) but max one per gateway, adds
   a synchronous Lambda hop to every call including `tools/list`, and is custom
-  code owned forever. Reserved for the memory lane (E-G2) if Cedar's
-  `context.input` binding proves insufficient for actor-id derivation (R9 F7/F8).
+  code owned forever. Reserved for the memory stack (ADR-0016) if Cedar's
+  `context.input` binding proves insufficient for actor-id derivation.
 
 ## Live-verification result
 

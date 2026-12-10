@@ -3,7 +3,7 @@
 
 """Memory management commands (opt-in AgentCore Memory stack, ADR-0016).
 
-``gip memory forget-user <email>`` implements the per-user erasure axiom A3
+``gip memory forget-user <email>`` implements the per-user erasure the design
 requires of every content-bearing feature: it enumerates and deletes both the
 user's raw short-term events (ListActors -> ListSessions -> ListEvents ->
 DeleteEvent) and their extracted long-term records
@@ -198,7 +198,7 @@ def delete_user_records(client, memory_id: str, record_ids: list[str]) -> int:
 
 class MemoryForgetUserCommand(Command):
     name = "memory forget-user"
-    description = "Erase a user's memory data (raw events + extracted records) — per-user erasure (A3)"
+    description = "Erase a user's memory data (raw events + extracted records) — per-user erasure"
 
     arguments = [argument("email", description="Email of the user to erase (the memory actorId)")]
 

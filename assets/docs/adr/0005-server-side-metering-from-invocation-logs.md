@@ -6,10 +6,10 @@ Status: Accepted · Phase 1 implemented (`quota-metering.yaml`); cache-token fid
 
 Quota usage is measured today from client OTEL: a developer who stops the
 sidecar becomes invisible to quotas; detection is detective-only
-(`REVIEW.md:42-48` finding #3; `assets/docs/QUOTA_MONITORING.md:700-744`
+(`HARDENING_REVIEW.md:42-48` finding #3; `assets/docs/QUOTA_MONITORING.md:700-744`
 "Sidecar Bypass Detection"). The docs' own Future Enhancements names
 server-side metering as the fix (`QUOTA_MONITORING.md:813-817`). A design was
-produced in lane F (`750808f`, merged `650d3d7`):
+written first (`750808f`, merged `650d3d7`):
 `assets/docs/designs/server-side-metering-design.md`.
 
 ## Decision
@@ -46,12 +46,12 @@ default) → `max` → `strict` (design §4 item 4, §8 "Phased rollout").
   2026-08-14, metadata-only invocation logs exactly matched the Converse usage
   blocks for cache write (7,613 tokens), cache read (7,613 tokens), input, and
   output counts. This satisfies the cache-field prerequisite identified by Q1.
-  Session-name binding (`REVIEW.md:33-41` finding #2) remains a separate
+  Session-name binding (`HARDENING_REVIEW.md:33-41` finding #2) remains a separate
   prerequisite for trusted per-user strict enforcement (design §8 Phase 3).
 
 ## Evidence
 
 - `assets/docs/designs/server-side-metering-design.md` (§1-§9), commit
   `750808f` / merge `650d3d7`.
-- `REVIEW.md:42-48`, `QUOTA_MONITORING.md:700-744`, `:813-817`.
+- `HARDENING_REVIEW.md:42-48`, `QUOTA_MONITORING.md:700-744`, `:813-817`.
 - Live validation LV-5, Cognito OIDC sandbox, `us-east-1`, 2026-08-14.

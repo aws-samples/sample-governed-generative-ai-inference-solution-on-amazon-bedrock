@@ -37,6 +37,5 @@ tokenURL = provider.TokenEndpointURL(providerType, oktaAuthServerID, providerDom
 - Any future token endpoint caller
 
 ## Related
-- PR #666 (introduced `TokenEndpointURL` + `NormalizeDomain`)
 - `issuer-url-format.md` — same class of provider-specific URL quirks
 - `credential-flow.md` — runtime flow showing where refresh happens

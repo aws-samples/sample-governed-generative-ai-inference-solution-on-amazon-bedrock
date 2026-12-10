@@ -207,7 +207,7 @@ class TestIdentityResolution:
     def test_idc_user_arn_without_email(self):
         """IDC user with ARN that has no email in session name — resolves as username identity.
 
-        Per #597, usernames without @ are now valid identity (not rejected as missing).
+        Usernames without @ are now valid identity (not rejected as missing).
         The Lambda resolves the session name and proceeds to quota check.
         """
         event = self._make_event(

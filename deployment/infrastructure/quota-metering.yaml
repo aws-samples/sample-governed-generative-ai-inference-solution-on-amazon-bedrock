@@ -22,6 +22,7 @@ Metadata:
           - MeteringMode
           - AttributedRoles
           - AdoptExistingConfig
+          - UnknownModelPolicy
       - Label:
           default: "Operations"
         Parameters:
@@ -39,6 +40,8 @@ Metadata:
         default: "IAM roles whose session names identify a user"
       AdoptExistingConfig:
         default: "Adopt existing Bedrock invocation-logging configuration"
+      UnknownModelPolicy:
+        default: "Pricing of model IDs without a known rate"
       LogRetentionDays:
         default: "Invocation log retention (days)"
       ProcessorReservedConcurrency:
@@ -102,6 +105,23 @@ Parameters:
       subscription filter to an existing metadata-only CloudWatch log group
       and touches nothing else. Adoption fails if any content-delivery flag is
       enabled.
+
+  UnknownModelPolicy:
+    Type: String
+    Default: 'default_family'
+    AllowedValues:
+      - 'default_family'
+      - 'zero_and_warn'
+      - 'max_family_and_warn'
+    Description: >-
+      How the processor prices a model ID that has no rate in shared/pricing.py
+      (for example an Amazon Nova, Meta Llama or Qwen ID). 'default_family'
+      uses Claude Sonnet rates, the same numbers as before this setting;
+      'zero_and_warn' prices it at zero, so it never counts toward a USD
+      budget; 'max_family_and_warn' uses the highest short-context rate per
+      token type in the price table, which over-counts a model priced below
+      those rates. Each policy logs a warning per model ID and the
+      UnknownModelPriced metric that the unknown-model alarm watches.
 
   LogRetentionDays:
     Type: Number
@@ -374,6 +394,7 @@ Resources:
           METERING_MODE: !Ref MeteringMode
           ATTRIBUTED_ROLES: !Ref AttributedRoles
           DEDUP_TTL_HOURS: '336'
+          UNKNOWN_MODEL_POLICY: !Ref UnknownModelPolicy
       Code: ./lambda-functions/metering_processor/
       Tags:
         - Key: Name
@@ -455,6 +476,29 @@ Resources:
       AlarmDescription: Metering processor rejected malformed, missing-ID, invalid-token, or zero-token invocation records; server-side usage may be undercounted
       Namespace: GIP/Metering
       MetricName: InvalidRecords
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [HasAlarmTopic, [!Ref AlarmTopicArn], !Ref 'AWS::NoValue']
+
+  # shared/pricing.py logs one warning per model ID without a known rate, per
+  # function instance, as an embedded metric (GIP/Pricing UnknownModelPriced).
+  MeteringUnknownModelAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-unknown-model-priced'
+      AlarmDescription: >-
+        The metering processor priced a model ID that has no rate in the price
+        table, using the UnknownModelPolicy rates. Search the processor's log
+        group for event unknown_model_default_family to see the model ID.
+      Namespace: GIP/Pricing
+      MetricName: UnknownModelPriced
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref MeteringProcessorFunction
       Statistic: Sum
       Period: 300
       EvaluationPeriods: 1

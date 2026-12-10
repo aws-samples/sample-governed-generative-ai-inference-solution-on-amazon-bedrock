@@ -1,12 +1,12 @@
 # ABOUTME: Contract tests for deployment/infrastructure/model-lifecycle.yaml
-# ABOUTME: Resources, scoped IAM, alert-topic reuse condition, Health rule, A5 alarm
+# ABOUTME: Resources, scoped IAM, alert-topic reuse condition, Health rule, fail-visible alarm
 
-"""Template contract tests for the model-lifecycle stack (R14 §2.3 / §5).
+"""Template contract tests for the model-lifecycle stack.
 
 Validates the CloudFormation template's structure without deploying:
 resource set, IAM scoping (actions match the Lambda's API calls), the
 CreateTopic condition, the permissive aws.health passthrough rule, the
-A5 fail-visible Lambda error alarm, and partition awareness.
+fail-visible Lambda error alarm, and partition awareness.
 """
 
 import json
@@ -199,7 +199,7 @@ class TestIamScoping:
 
 class TestHealthRuleAndAlarm:
     def test_health_rule_is_permissive_service_plus_category(self):
-        """R14 §7: exact Bedrock eventTypeCodes are unverified — filter must stay permissive."""
+        """Exact Bedrock eventTypeCodes are unverified — filter must stay permissive."""
         pattern = load_template()["Resources"]["HealthEventsRule"]["Properties"]["EventPattern"]
         assert pattern == {
             "source": ["aws.health"],
@@ -209,7 +209,7 @@ class TestHealthRuleAndAlarm:
         assert "eventTypeCode" in raw  # the unverified-codes caveat is documented in comments
 
     def test_error_alarm_is_fail_visible(self):
-        """A5: a broken poller must alarm to the same topic, never fail silently."""
+        """Fail-visible: a broken poller must alarm to the same topic, never fail silently."""
         alarm = load_template()["Resources"]["LifecycleCheckErrorAlarm"]["Properties"]
         assert alarm["Namespace"] == "AWS/Lambda"
         assert alarm["MetricName"] == "Errors"
@@ -222,7 +222,7 @@ class TestHealthRuleAndAlarm:
 
     def test_topic_policy_allows_eventbridge_and_cloudwatch_publish(self):
         """Both service publishers (Health rule, error alarm) need an explicit
-        topic grant once the topic is CMK-encrypted (round-3 D6)."""
+        topic grant once the topic is CMK-encrypted."""
         resources = load_template()["Resources"]
         policy = resources["LifecycleAlertTopicPolicy"]["Properties"]["PolicyDocument"]
         by_principal = {stmt["Principal"]["Service"]: stmt for stmt in policy["Statement"]}
@@ -236,7 +236,7 @@ class TestHealthRuleAndAlarm:
             assert stmt["Condition"]["StringEquals"]["aws:SourceAccount"] == {"Ref": "AWS::AccountId"}
 
     def test_dlq_uses_the_aws_managed_sqs_key(self):
-        """Round-3 D9: KmsMasterKeyId (what CKV_AWS_27 / the guard rule read)
+        """KmsMasterKeyId (what CKV_AWS_27 / the guard rule read)
         with the AWS-managed key - the only writer is the Lambda service using
         the execution role, which aws/sqs already covers; no IAM change."""
         queue = load_template()["Resources"]["LifecycleCheckDLQ"]

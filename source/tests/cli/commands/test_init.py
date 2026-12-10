@@ -427,7 +427,7 @@ class TestNamedFunctionsIntegration:
 
 
 class TestSsoDisabledRendering:
-    """Regression tests for issue #430.
+    """Regression tests for the init wizard with SSO disabled.
 
     Ensure the wizard does not crash with KeyError: 'okta' when SSO is
     disabled. The okta key is only populated by the OIDC flow, so methods

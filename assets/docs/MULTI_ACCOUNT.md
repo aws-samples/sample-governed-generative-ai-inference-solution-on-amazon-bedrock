@@ -9,7 +9,7 @@ backstops, StackSets guidance, and payer-account cost rollup.
 
 > **Status:** documented option, doc-first. Everything in Topology A works today
 > with zero code change. Topology B defines the required inference-cell placement,
-> but the Wave 4B multi-account deployment, observability, entitlement, and
+> but the multi-account deployment, observability, entitlement, and
 > aggregate-reporting building blocks are not implemented or validated. Current
 > deployments must operate each cell independently. See
 > [ADR-0026](adr/0026-account-local-inference-cell-state.md), which supersedes the
@@ -47,7 +47,7 @@ and baseline hardening SCPs. The
 [cloud-foundations-templates](https://github.com/cloud-foundations-on-aws/cloud-foundations-templates)
 repository offers reference templates for each piece — with its own notice
 that they "are not intended to be or supported as solutions": community
-reference samples, not supported solutions like this guidance.
+reference samples.
 
 - [Centralized logging set](https://github.com/cloud-foundations-on-aws/cloud-foundations-templates/tree/main/logging)
   (org CloudTrail, log-archive buckets, KMS keys) — per-user cost attribution
@@ -121,13 +121,13 @@ Placement rationale per stack:
 | Stack | Account class | Why |
 |---|---|---|
 | `bedrock-auth-*` (OIDC provider + roles) | **Each inference account** | No resource-based policies on foundation models or inference profiles → role account = inference account. Pure-IAM template, StackSet-friendly (see [StackSets](#stacksets-guidance)) |
-| Bedrock invocation + model access | Same as auth | Physically bound to the role account. AWS managed entitlements support central subscription and member-account grants ([AWS ML blog, 2026-06-30](https://aws.amazon.com/blogs/machine-learning/simplify-multi-account-access-to-amazon-bedrock-models-with-managed-entitlements/)); this repository does not yet implement that Wave 4B workflow |
-| `quota-metering` | Each inference account, per allowed region | Bedrock invocation logging uses a delivery role restricted to the local source account and Region (`deployment/infrastructure/quota-metering.yaml:98-124`) |
+| Bedrock invocation + model access | Same as auth | Physically bound to the role account. AWS managed entitlements support central subscription and member-account grants ([AWS ML blog, 2026-06-30](https://aws.amazon.com/blogs/machine-learning/simplify-multi-account-access-to-amazon-bedrock-models-with-managed-entitlements/)); this repository does not yet implement that workflow |
+| `quota-metering` | Each inference account, per allowed region | Bedrock invocation logging uses a delivery role restricted to the local source account and Region (the trust policy of `BedrockLoggingRole` in `deployment/infrastructure/quota-metering.yaml`) |
 | `quota-monitoring` (DDB + quota API) | **Each inference account** | The quota API and `UserQuotaMetrics` table are enforcement state and remain inside the cell. HTTPS reachability does not make a central ledger acceptable |
 | `otel-collector`, identifiable analytics, dashboards | **Each inference account/residency boundary** | Identifiable OTEL and derived records stay local. Only a separately approved aggregate export may feed central reporting |
 | `claude-apps-gateway` and gateway state | **Each inference account** | The gateway is an inference and authorization path; its policy, budget, and database state are cell-local |
-| `distribution`, `bootstrap`, `codebuild`, `websearch` | Evaluate by data and trust boundary | These are not evidence that a Wave 4B shared-services plane exists. Place content-bearing or identity-bearing components only after their own data-boundary review |
-| Organization guardrails and aggregate reporting | Management/reporting accounts | SCPs can govern member accounts. Central reporting receives approved aggregates only; the Wave 4B export contract is pending |
+| `distribution`, `bootstrap`, `codebuild`, `websearch` | Evaluate by data and trust boundary | These are not evidence that a shared-services plane exists. Place content-bearing or identity-bearing components only after their own data-boundary review |
+| Organization guardrails and aggregate reporting | Management/reporting accounts | SCPs can govern member accounts. Central reporting receives approved aggregates only; the export contract is pending |
 | Org CloudTrail, Security Hub | Security/Log-archive per SRA | Outside this platform's stacks; noted for completeness |
 
 > **Identity boundary across cells:** a shared IdP audience means the same JWT
@@ -145,14 +145,14 @@ What crosses account boundaries today versus what does not (all AWS docs read
 | Wiring | Cross-account capable? | Mechanism / blocker |
 |---|---|---|
 | Bedrock invoke from roles in another account | **NO** | No resource-based policies on foundation models/inference profiles; role account = inference account ([Bedrock IAM reference](https://docs.aws.amazon.com/bedrock/latest/userguide/security_iam_service-with-iam.html)) |
-| Bedrock model-access subscriptions | **AWS capability; platform workflow pending** | Managed entitlements support central subscription and member-account grants ([AWS ML blog, 2026-06-30](https://aws.amazon.com/blogs/machine-learning/simplify-multi-account-access-to-amazon-bedrock-models-with-managed-entitlements/)); Wave 4B automation is not implemented |
-| Bedrock invocation logs → another account | **NO** | Per-account/per-region singleton with a same-account delivery role (`quota-metering.yaml:98-124`; [model invocation logging docs](https://docs.aws.amazon.com/bedrock/latest/userguide/model-invocation-logging.html)) |
+| Bedrock model-access subscriptions | **AWS capability; platform workflow pending** | Managed entitlements support central subscription and member-account grants ([AWS ML blog, 2026-06-30](https://aws.amazon.com/blogs/machine-learning/simplify-multi-account-access-to-amazon-bedrock-models-with-managed-entitlements/)); platform automation is not implemented |
+| Bedrock invocation logs → another account | **NO** | Per-account/per-region singleton with a same-account delivery role (`BedrockLoggingRole` in `quota-metering.yaml`; [model invocation logging docs](https://docs.aws.amazon.com/bedrock/latest/userguide/model-invocation-logging.html)) |
 | CloudWatch Logs subscription filter → Lambda in another account | **NO** | Lambda destinations must be same-account; cross-account requires a logical destination fronting Kinesis Data Streams or Firehose only ([PutSubscriptionFilter API](https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_PutSubscriptionFilter.html); [cross-account Firehose subscriptions](https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CrossAccountSubscriptions-Firehose.html)) |
 | Metering stack → quota DynamoDB in another account | **Technically possible; rejected** | DynamoDB supports cross-account access ([DynamoDB cross-account access](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/rbac-cross-account-access.html)), but moving the quota ledger outside the cell violates [ADR-0026](adr/0026-account-local-inference-cell-state.md) and couples enforcement failures across cells |
-| Client quota check (credential-process → quota API) | **Transport supports it; keep cell-local** | The stack exposes an HTTPS API endpoint (`quota-monitoring.yaml:493-563,633-637`), but the client must use the quota API for its selected inference cell |
+| Client quota check (credential-process → quota API) | **Transport supports it; keep cell-local** | The stack exposes an HTTPS API endpoint (`QuotaCheckApi` and the `QuotaCheckApiEndpoint` output in `quota-monitoring.yaml`), but the client must use the quota API for its selected inference cell |
 | Client OTEL → collector | **Transport supports it; identity stays local** | HTTPS OTLP may cross accounts, but identifiable telemetry must terminate inside the cell. Shared or unauthenticated telemetry is aggregate-only |
 | Analytics S3 data + Athena to consumer accounts | **AWS supports sharing; policy-limited** | S3 and Glue can be shared cross-account ([cross-account Glue Data Catalog access](https://docs.aws.amazon.com/athena/latest/ug/security-iam-cross-account-glue-catalog-access.html)); [ADR-0026](adr/0026-account-local-inference-cell-state.md) permits only approved aggregate datasets to centralize |
-| CloudWatch dashboards over cell metrics | **Possible for approved aggregates; not implemented here** | OAM building blocks and the aggregate schema are pending Wave 4B work; do not link identifiable dimensions centrally |
+| CloudWatch dashboards over cell metrics | **Possible for approved aggregates; not implemented here** | OAM building blocks and the aggregate schema are pending work; do not link identifiable dimensions centrally |
 | Gateway policy, budget, or database state → central account | **Rejected** | Gateway enforcement state remains in the inference account. Gateway and credential-process budgets are separate until a reconciler is proven |
 | SCP enforcement over all of the above | **YES** | Org/OU attachment; the org-level backstop for every IAM-scoped control in this repo ([SCP examples](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_examples_general.html)) |
 
@@ -169,10 +169,10 @@ following gaps remain; none authorizes hub-centralized enforcement state:
 
 | # | Current limitation | Evidence / consequence |
 |---|---|---|
-| L1 | `gip deploy` targets one account at a time | The command creates one CloudFormation manager for the active profile and Region (`source/governed_inference_platform/cli/commands/deploy.py:1165-1166,1520-1556`); run and verify it independently in every cell |
-| L2 | `gip package` embeds one federated role ARN or identity pool | The resolver returns exactly one identifier and writes it into one package configuration (`source/governed_inference_platform/cli/commands/package.py:2822-2877,2926-2935`); generate and distribute one package per cell |
-| L3 | Only the auth templates are currently documented as StackSet-friendly | Lambda-backed stacks require packaged assets readable in every target account and Region. The artifacts bucket template now offers an opt-in organization-read bucket policy (`deployment/infrastructure/s3bucket.yaml`, `OrganizationId` parameter, empty/off by default), which covers the cross-**account** read; the cross-**Region** half remains — Lambda code must be staged in a bucket in the function's Region, so every target Region still needs its own artifacts bucket — and no Wave 4B StackSet packaging or rollout automation exists |
-| L4 | No versioned inference-cell manifest, StackSet deployment plane, managed-entitlement workflow, regional OAM boundary, or aggregate-reporting contract exists | These are pending Wave 4B tracks, not current product capabilities |
+| L1 | `gip deploy` targets one account at a time | The command creates one CloudFormation manager for the active profile and Region (`CloudFormationManager(region=profile.aws_region)` in `source/governed_inference_platform/cli/commands/deploy.py`); run and verify it independently in every cell |
+| L2 | `gip package` embeds one federated role ARN or identity pool | The resolver returns exactly one identifier and writes it into one package configuration (`_resolve_federation` and `_create_config` in `source/governed_inference_platform/cli/commands/package.py`); generate and distribute one package per cell |
+| L3 | Only the auth templates are currently documented as StackSet-friendly | Lambda-backed stacks require packaged assets readable in every target account and Region. The artifacts bucket template now offers an opt-in organization-read bucket policy (`deployment/infrastructure/s3bucket.yaml`, `OrganizationId` parameter, empty/off by default), which covers the cross-**account** read; the cross-**Region** half remains — Lambda code must be staged in a bucket in the function's Region, so every target Region still needs its own artifacts bucket — and no StackSet packaging or rollout automation exists |
+| L4 | No versioned inference-cell manifest, StackSet deployment plane, managed-entitlement workflow, regional OAM boundary, or aggregate-reporting contract exists | These are pending work, not current product capabilities |
 | L5 | No proven reconciler combines gateway and credential-process budgets | Operate and report them separately; do not claim one unified hard cap |
 | L6 | No approved central aggregate exporter is implemented | Keep source telemetry local. Native consolidated billing remains available subject to the payer-reporting restrictions below |
 
@@ -186,12 +186,12 @@ model scope that matches its residency requirement:
    quota, metering, gateway, and telemetry stacks. The auth StackSet may supply a
    per-account `AllowedBedrockRegions` parameter (every
    `bedrock-auth-*` template exposes it and enforces it via
-   `aws:RequestedRegion` conditions — e.g.
-   `deployment/infrastructure/bedrock-auth-okta.yaml:110,229`).
+   `aws:RequestedRegion` conditions — e.g. the `AllowedBedrockRegions` parameter and the
+   `AllowBedrockInvokeRegional` statement of `deployment/infrastructure/bedrock-auth-okta.yaml`).
 2. **Geo-scoped inference profiles per account.** The model catalog treats
    `au`, `jp`, `eu`, and `us-gov` as data-residency prefixes that never fall back
    to `global.*`/`us.*` profiles
-   (`source/governed_inference_platform/models.py:1818` — `DATA_RESIDENCY_PREFIXES`).
+   (`DATA_RESIDENCY_PREFIXES` in `source/governed_inference_platform/models.py`).
    Configure each Geo account's profile with the matching prefix so packaged
    settings resolve to residency-safe CRIS profile IDs.
 3. **SCP-1 below as the org backstop** for each Geo OU, with the Region list and
@@ -207,7 +207,8 @@ model scope that matches its residency requirement:
 ## SCP library
 
 Org-level backstops for controls the templates already enforce per-role
-(`bedrock-auth-generic.yaml:217-219` region condition; the `bedrock-mantle` deny).
+(the `aws:RequestedRegion` condition of `AllowBedrockInvokeRegional` in `bedrock-auth-generic.yaml`; the
+`bedrock-mantle` deny).
 Patterns follow the
 [AWS SCP examples](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_examples_general.html)
 (read 2026-07-08). Limits to keep in mind: 10,240 characters per SCP document and
@@ -430,7 +431,7 @@ Region-agnostic foundation-model ARN. Do not attach the variant to a residency O
   read 2026-07-08).
 - **Deliberately narrow:** it does NOT deny `bedrock:CallWithBearerToken`
   unconditionally — the platform's Go credential-process issues SHORT_TERM
-  presigned tokens (`source/go/cmd/credential-process/bedrock_token.go:16-30`),
+  presigned tokens (`generateBedrockToken` in `source/go/cmd/credential-process/bedrock_token.go`),
   which keep working.
 - **Blast radius:** any team using long-term Bedrock API keys anywhere in the
   attached OU breaks immediately. Inventory existing service-specific credentials
@@ -474,10 +475,10 @@ and StackSets never deploy to the management account itself.
 
 | Stack | StackSet-friendly? | Notes |
 |---|---|---|
-| `bedrock-auth-*` (all IdP variants) | **Template-compatible; not multi-account validated** | These templates have no packaged Lambda assets or nested stacks. Operators may create a service-managed StackSet directly, but this repository provides no Wave 4B rollout or rollback automation. Each instance's `ConfigurationJson` output feeds that account's client config |
+| `bedrock-auth-*` (all IdP variants) | **Template-compatible; not multi-account validated** | These templates have no packaged Lambda assets or nested stacks. Operators may create a service-managed StackSet directly, but this repository provides no rollout or rollback automation. Each instance's `ConfigurationJson` output feeds that account's client config |
 | `quota-metering` | **Not provided as a StackSet** | Ships local Lambda code (`Code: ./lambda-functions/...`) and needs packaged assets readable by every target account and Region. The artifacts bucket's opt-in `OrganizationId` org-read policy (limitation L3) covers the cross-account read; per-Region asset staging and StackSet rollout automation remain unimplemented |
-| `quota-monitoring`, `otel-collector`, `analytics-pipeline`, dashboards, `claude-apps-gateway`, `networking` | **Not provided as StackSets** | These remain cell-local, but the repository has no Wave 4B manifest or StackSet deployment plane for them. Deploy each cell with the current single-account path |
-| Aggregate reporting, OAM, managed entitlements | **Not implemented** | Do not add these names to a rollout plan as existing stacks. They are separately gated Wave 4B work |
+| `quota-monitoring`, `otel-collector`, `analytics-pipeline`, dashboards, `claude-apps-gateway`, `networking` | **Not provided as StackSets** | These remain cell-local, but the repository has no manifest or StackSet deployment plane for them. Deploy each cell with the current single-account path |
+| Aggregate reporting, OAM, managed entitlements | **Not implemented** | Do not add these names to a rollout plan as existing stacks. They are separately gated future work |
 
 Practical sequence with current capabilities:
 
@@ -493,16 +494,16 @@ Practical sequence with current capabilities:
    package for that cell.
 5. Verify cell-local quota denial, metering visibility, gateway readiness, and
    geographic CRIS selection before onboarding users.
-6. Use native consolidated billing for aggregate payer reporting. Wait for the
-   separately gated Wave 4B contracts before claiming automated aggregate export,
-   OAM, managed entitlements, or multi-account rollback.
+6. Use native consolidated billing for aggregate payer reporting. Do not claim
+   automated aggregate export, OAM, managed entitlements, or multi-account
+   rollback until the platform implements them.
 
 ## Payer-account cost rollup
 
 AWS Organizations consolidated billing gives the management account a combined
 view of member-account charges and per-account cost reports
 ([AWS consolidated billing](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/consolidated-billing.html),
-read 2026-07-15). This is an AWS billing capability, not a Wave 4B platform
+read 2026-07-15). This is an AWS billing capability, not a platform
 reporting implementation.
 
 - Use the usage-account dimension for Geo/LoB reporting because each inference

@@ -8,12 +8,12 @@ but can be detected (or prevented) on any platform through static analysis and
 runtime checks.
 
 Bugs this prevents:
-- #353: Package creation fails on Windows — UTF-8 encoding error
-- #209: Missing encoding="utf-8" in open() calls causes charmap codec errors
-- #350: Windows binary freezes — missing charset_normalizer dependency
-- #293: Keyring operations hang indefinitely on native Ubuntu during auth
-- #308: gip init fails when AWS_* env vars are expired or aws login profile not set
-- #356: Local Windows builds fail — Nuitka detection and binary_name unset
+- Package creation fails on Windows — UTF-8 encoding error
+- Missing encoding="utf-8" in open() calls causes charmap codec errors
+- Windows binary freezes — missing charset_normalizer dependency
+- Keyring operations hang indefinitely on native Ubuntu during auth
+- gip init fails when AWS_* env vars are expired or aws login profile not set
+- Local Windows builds fail — Nuitka detection and binary_name unset
 """
 
 import ast
@@ -123,7 +123,7 @@ class TestEncodingSafety:
         open("file.txt") without encoding="utf-8", it works on Linux/Mac but
         crashes on Windows with UnicodeDecodeError or produces garbled output.
 
-        This catches issues #353 and #209.
+        This catches the two UTF-8 encoding failures listed in the module docstring.
 
         NOTE: This test tracks the violation count to prevent NEW violations.
         Existing violations are tracked and should be fixed over time.
@@ -191,7 +191,7 @@ class TestRuntimeDependencies:
     def test_runtime_package_importable(self, package):
         """Each runtime dependency must import without errors on all platforms.
 
-        Catches #350: Windows binary freezes due to missing charset_normalizer
+        Catches Windows binary freezes due to missing charset_normalizer
         (a transitive dep of requests that wasn't bundled).
         """
         try:
@@ -337,7 +337,7 @@ class TestPlatformCodePaths:
     def test_binary_name_resolution(self):
         """Binary name must resolve correctly for current platform.
 
-        Catches #356: binary_name unset on Windows builds.
+        Catches binary_name unset on Windows builds.
         """
         system = platform.system()
 
@@ -376,7 +376,7 @@ class TestPlatformCodePaths:
 
 
 class TestWindowsKeyringContract:
-    """Tests for Windows keyring chunking contract (PR #429)."""
+    """Tests for Windows keyring chunking contract."""
 
     def test_monitoring_chunk_size_constant_exists(self):
         """Verify the chunk size constant is defined and reasonable."""
@@ -400,13 +400,12 @@ class TestWindowsKeyringContract:
         content = source_file.read_text(encoding="utf-8")
         # platform: SO_REUSEADDR is guarded in source via sys.platform != 'win32'
         assert "SO_REUSEADDR" in content, (
-            "credential_provider must set SO_REUSEADDR on OAuth lock sockets "
-            "to prevent EADDRINUSE after TIME_WAIT (PR #429 fix)"
+            "credential_provider must set SO_REUSEADDR on OAuth lock sockets to prevent EADDRINUSE after TIME_WAIT"
         )
 
 
 class TestOtelHelperContract:
-    """Tests for otel-helper empty-headers contract (PR #441)."""
+    """Tests for otel-helper empty-headers contract."""
 
     def test_python_helper_emits_empty_json_on_error(self):
         """The Python otel-helper must emit {} on error path, not exit 1."""
@@ -459,7 +458,7 @@ class TestDeployPostHooks:
     """Regression guards for deploy.py post-deploy hooks."""
 
     def test_quota_deploy_calls_create_default_policy(self):
-        """Quota deploy must seed default policy on success (regression from #439)."""
+        """Quota deploy must seed default policy on success (it once stopped after a refactor)."""
         deploy_file = CLI_DIR / "cli" / "commands" / "deploy.py"
         content = deploy_file.read_text(encoding="utf-8")
         # Find quota deploy section
@@ -468,8 +467,7 @@ class TestDeployPostHooks:
         quota_section = content[quota_idx:]
         assert "_create_default_quota_policy" in quota_section, (
             "quota deploy path must call _create_default_quota_policy after successful deploy. "
-            "Without this, fine-grained quota mode has no default cap on fresh deployments. "
-            "See issue #440."
+            "Without this, fine-grained quota mode has no default cap on fresh deployments."
         )
 
     def test_create_default_quota_policy_method_exists(self):
@@ -505,7 +503,7 @@ class TestDestroyCommand:
         content = destroy_file.read_text(encoding="utf-8")
         assert "cowork-dashboard" in content, (
             "destroy.py must include cowork-dashboard in DESTROYABLE_STACKS — "
-            "it can be deployed but must also be cleanable. See issue #347."
+            "it can be deployed but must also be cleanable."
         )
 
     def test_destroyable_stacks_constant_exists(self):
@@ -532,7 +530,7 @@ class TestCfnTemplateValidation:
     being re-introduced.
 
     Bugs this prevents:
-    - #375: bedrock-auth templates use invalid 'bedrock-runtime:' action prefix
+    - bedrock-auth templates use invalid 'bedrock-runtime:' action prefix
     """
 
     def test_no_invalid_bedrock_runtime_namespace(self):
@@ -551,8 +549,7 @@ class TestCfnTemplateValidation:
         for tmpl in templates:
             content = tmpl.read_text(encoding="utf-8")
             assert "bedrock-runtime:" not in content, (
-                f"{tmpl.name} contains invalid 'bedrock-runtime:' IAM action prefix. "
-                f"Use 'bedrock:' namespace instead. See issue #375."
+                f"{tmpl.name} contains invalid 'bedrock-runtime:' IAM action prefix. Use 'bedrock:' namespace instead."
             )
 
     def test_no_unreferenced_govcloud_condition(self):
@@ -639,8 +636,7 @@ class TestProfilePreservation:
         init_file = CLI_DIR / "cli" / "commands" / "init.py"
         content = init_file.read_text(encoding="utf-8")
         assert '"model_alias"' in content, (
-            "init.py wizard_fields must include model_alias so it's preserved "
-            "when re-running gip init (added in PR #278)"
+            "init.py wizard_fields must include model_alias so it's preserved when re-running gip init"
         )
 
 
@@ -660,7 +656,7 @@ class TestAuthContractAlignment:
     failures that are hard to diagnose in production.
 
     Bugs this prevents:
-    - PR #129: ALB JWT validation added but otel-helper never sent Bearer token
+    - ALB JWT validation added but otel-helper never sent Bearer token
     """
 
     def test_alb_jwt_auth_has_go_helper_bearer_output(self):
@@ -675,8 +671,7 @@ class TestAuthContractAlignment:
         assert '"authorization"' in helper_code, (
             "otel-collector.yaml has jwt-validation action but Go otel-helper "
             "does not output an 'authorization' header. "
-            "Server/client auth contract mismatch — ALB will reject all OTLP requests. "
-            "See issue #126, PR #129."
+            "Server/client auth contract mismatch — ALB will reject all OTLP requests."
         )
 
     def test_alb_jwt_auth_has_python_helper_bearer_output(self):
@@ -691,8 +686,7 @@ class TestAuthContractAlignment:
         assert '"authorization"' in helper_code or "'authorization'" in helper_code, (
             "otel-collector.yaml has jwt-validation action but Python otel-helper "
             "does not output an 'authorization' header. "
-            "Server/client auth contract mismatch — ALB will reject all OTLP requests. "
-            "See issue #126, PR #129."
+            "Server/client auth contract mismatch — ALB will reject all OTLP requests."
         )
 
     def test_bearer_token_not_in_cache_write(self):

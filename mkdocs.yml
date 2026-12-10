@@ -78,6 +78,7 @@ validation:
 
 nav:
   - Home: index.md
+  - From the AWS Blog Post: BLOG_COMPANION.md
   - Getting Started: QUICK_START.md
   - How the Controls Work: HOW_IT_WORKS.md
   - Authentication:
@@ -132,7 +133,6 @@ nav:
     - Plugins: PLUGINS.md
   - Decisions:
     - ADR Index: adr/README.md
-    - 0001 Base on upstream beta: adr/0001-base-on-upstream-beta.md
     - 0002 Cost limits as schema fields: adr/0002-cost-limits-first-class-schema-fields.md
     - 0003 Apps gateway is additive: adr/0003-apps-gateway-additional-architecture.md
     - 0004 Gateway config via CFN env: adr/0004-gateway-config-cfn-rendered-env.md
@@ -142,7 +142,7 @@ nav:
     - 0008 Non-interactive init: adr/0008-non-interactive-init-answers-file.md
     - 0009 Enforcement at issuance: adr/0009-enforcement-at-credential-issuance.md
     - 0011 Platform-first positioning: adr/0011-platform-first-positioning.md
-    - 0012 Wave 3 operating decisions: adr/0012-wave3-operating-decisions.md
+    - 0012 Hardening operating decisions: adr/0012-hardening-operating-decisions.md
     - 0013 Legacy Python credential provider: adr/0013-legacy-python-credential-provider.md
     - 0014 Gateway Cedar entitlements: adr/0014-gateway-cedar-entitlements.md
     - 0015 Session-name binding: adr/0015-session-name-binding.md

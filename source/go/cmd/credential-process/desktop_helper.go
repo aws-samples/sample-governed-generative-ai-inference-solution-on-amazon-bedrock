@@ -38,7 +38,7 @@ func (a *credentialApp) runDesktopHelper() int {
 		// No cached creds — try silent refresh
 		if a.cfg.IsSsoEnabled() && !a.cfg.IsIDC() {
 			// OIDC: try refresh token. Quota is enforced on the fresh id_token
-			// BEFORE the STS exchange (#761) — previously this path minted
+			// BEFORE the STS exchange — previously this path minted
 			// credentials with no quota check at all.
 			if auth := a.tryRefreshToken(); auth != nil {
 				if !a.enforceQuota(auth.IDToken) {

@@ -14,7 +14,7 @@ func makeMonitoringJWT(claims map[string]interface{}) string {
 	return header + "." + payloadB64 + ".signature"
 }
 
-// TestGetMonitoringToken_EnvExpired is the regression guard for #561: an
+// TestGetMonitoringToken_EnvExpired is the regression guard for the token expiry check: an
 // expired token in GIP_MONITORING_TOKEN must NOT be returned. On the
 // unfixed code the env branch returned the token on truthiness alone, so this
 // fails there and passes once the expiry check is applied.

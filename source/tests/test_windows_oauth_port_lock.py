@@ -1,11 +1,11 @@
 # ABOUTME: Tests that concurrent OAuth port-lock attempts are safe (no double-bind crash)
-# ABOUTME: Regression coverage for issue #428 (cold-start opens two browser windows)
+# ABOUTME: Regression coverage: cold-start opens two browser windows
 
 """Regression tests for the OAuth port-lock mechanism on Windows.
 
-Issue #428: Two credential-process instances racing to bind the OAuth callback
-port caused ERR_CONNECTION_REFUSED for the second browser window. The fix (PR
-#448) guards SO_REUSEADDR to non-Windows and uses atomic port locking.
+The bug: two credential-process instances racing to bind the OAuth callback
+port caused ERR_CONNECTION_REFUSED for the second browser window. The fix
+guards SO_REUSEADDR to non-Windows and uses atomic port locking.
 
 These tests verify:
 1. The port-lock code uses platform-appropriate socket options
@@ -52,7 +52,7 @@ class TestOAuthPortLockSafety:
             assert has_guard, (
                 f"SO_REUSEADDR at line {lineno} lacks a Windows platform guard. "
                 f"On Windows, SO_REUSEADDR allows port stealing which enables "
-                f"the TOCTOU race from issue #428."
+                f"the TOCTOU race described in the module docstring."
             )
 
     def test_concurrent_port_bind_one_wins(self):
