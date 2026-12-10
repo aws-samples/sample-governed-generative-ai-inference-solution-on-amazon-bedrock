@@ -21,6 +21,3 @@ response = requests.post(token_endpoint, data=token_data)
 import boto3
 sts = boto3.client('sts')  # This will call credential-process again!
 ```
-
-## Related Issues
-#58

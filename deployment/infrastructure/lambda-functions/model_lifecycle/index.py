@@ -17,7 +17,7 @@ Runs daily (EventBridge schedule). For every model this deployment references
    - tracked model absent from listing → CRITICAL (EOL happened / region pulled)
 
 Alert state lives in a second SSM parameter so a daily schedule does not spam
-daily. Fail-visible (A5): unhandled errors trip the stack's Errors>0 alarm.
+daily. Fail visibly: unhandled errors trip the stack's Errors>0 alarm.
 """
 
 import json
@@ -67,7 +67,7 @@ def base_model_id(tracked_id):
     """Strip the CRIS geography prefix: us.anthropic.claude-x → anthropic.claude-x.
 
     Lifecycle joins on the underlying base model, never on inference-profile
-    status (all profiles report ACTIVE even for LEGACY base models — R14 §1.5).
+    status (all profiles report ACTIVE even for LEGACY base models).
     """
     if ".anthropic." in tracked_id and not tracked_id.startswith("anthropic."):
         return "anthropic." + tracked_id.split(".anthropic.", 1)[1]

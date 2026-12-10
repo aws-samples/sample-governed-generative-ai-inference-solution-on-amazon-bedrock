@@ -1,4 +1,4 @@
-"""Tests for managed-settings model lock opt-out behavior (issue #665).
+"""Tests for managed-settings model lock opt-out behavior.
 
 Ensures that ANTHROPIC_MODEL and ANTHROPIC_DEFAULT_*_MODEL env vars are only
 written to managed-settings.json when lock_default_model is True.

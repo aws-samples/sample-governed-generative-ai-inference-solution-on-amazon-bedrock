@@ -28,6 +28,3 @@ issuer = "https://login.microsoftonline.com/tenant-id/v2.0"
 # ❌ Wrong - Azure with trailing slash
 issuer = "https://login.microsoftonline.com/tenant-id/v2.0/"
 ```
-
-## Related Issues
-#97, #115

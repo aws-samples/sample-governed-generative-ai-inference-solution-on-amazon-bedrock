@@ -123,12 +123,12 @@ docs/
 1. **Know your goal**: Are you learning, solving a problem, or looking up information?
 2. **Start appropriate**: Beginners → Tutorial, Practitioners → How-To
 3. **Follow cross-references**: Links connect related topics
-4. **Try examples**: All code examples are tested and work
-5. **Ask questions**: [Create an issue](https://github.com/aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock/issues) if something is unclear
+4. **Try examples**: Run the code examples as you read
+5. **Ask questions**: [Create an issue](https://github.com/aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock/issues) if something is unclear
 
 ## 🆘 Getting Help
 
-- **Documentation unclear?** [Open an issue](https://github.com/aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock/issues)
+- **Documentation unclear?** [Open an issue](https://github.com/aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock/issues)
 - **Found an error?** [Submit a pull request](../CONTRIBUTING.md)
 - **Need support?** Check [Claude Code documentation](https://docs.claude.com/claude-code)
 
@@ -143,6 +143,6 @@ docs/
 
 ---
 
-**Questions?** Check the [main README](../README.md) or [create an issue](https://github.com/aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock/issues).
+**Questions?** Check the [main README](../README.md) or [create an issue](https://github.com/aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock/issues).
 
 **Ready to start?** Go to the [Getting Started Tutorial](tutorials/getting-started-epcc-workflow.md)!

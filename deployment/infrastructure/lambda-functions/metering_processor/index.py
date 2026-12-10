@@ -13,7 +13,7 @@ DynamoDB calls).
 Dedup and accrual are atomic: per user, chunked ``TransactWriteItems``
 commits the conditional ``DEDUP#<requestId>`` markers together with the
 accrual update, so a partial-batch failure leaves no markers behind and
-retries/DLQ redrives are genuinely idempotent (review F4 / R5: the previous
+retries/DLQ redrives are genuinely idempotent (the previous
 per-event marker write before accrual permanently under-counted on retry).
 
 See assets/docs/designs/server-side-metering-design.md.
@@ -334,7 +334,7 @@ def accrue_identity(identity, events):
     Chunked TransactWriteItems (<=99 conditional marker Puts + 1 accrual
     Update per transaction): markers and accrual succeed or fail together, so
     a partial-batch failure leaves nothing marked and the retry / DLQ redrive
-    re-accrues instead of reading the batch as duplicates (review F4 / R5).
+    re-accrues instead of reading the batch as duplicates.
 
     On TransactionCanceledException, requestIds whose marker Put reports
     ConditionalCheckFailed are already-accrued duplicates: they are dropped

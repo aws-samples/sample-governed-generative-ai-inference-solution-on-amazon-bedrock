@@ -1,7 +1,7 @@
 # ABOUTME: Tests for env-var token expiry validation in otel-helper
 # ABOUTME: Ensures expired GIP_MONITORING_TOKEN is not used blindly
 
-"""Regression tests for monitoring token expiry check (issue #561)."""
+"""Regression tests for monitoring token expiry check."""
 
 import base64
 import importlib.util

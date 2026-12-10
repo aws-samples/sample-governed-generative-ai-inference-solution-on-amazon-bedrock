@@ -1,6 +1,6 @@
 package main
 
-// ABOUTME: Regression tests for #761 — quota must be enforced BEFORE the STS
+// ABOUTME: Regression tests: quota must be enforced BEFORE the STS
 // ABOUTME: exchange on the silent-refresh and refresh-token paths, and the
 // ABOUTME: check must never be silently skipped when a quota endpoint is set.
 
@@ -125,7 +125,7 @@ func assertNoSavedCredentials(t *testing.T, profile string) {
 }
 
 // TestRun_SilentRefreshPath_QuotaBlockedBeforeSTS is the core regression test
-// for #761: with a valid cached id_token and a quota API that answers
+// for the quota-order fix: with a valid cached id_token and a quota API that answers
 // allowed=false, run() must exit non-zero WITHOUT calling STS and WITHOUT
 // persisting credentials. Before the fix, trySilentRefresh() exchanged and
 // saved AWS credentials first and only then consulted the quota API.
@@ -214,7 +214,7 @@ func TestRun_RefreshTokenPath_QuotaBlockedBeforeSTS(t *testing.T) {
 }
 
 // TestRun_RefreshTokenPath_ShortLivedTokenStillChecked pins the fix for the
-// silent-skip variant of #761: the pre-fix code re-read the monitoring token
+// silent-skip variant of the quota-order bug: the pre-fix code re-read the monitoring token
 // from storage and skipped the quota check entirely when that read came back
 // empty. An IdP issuing id_tokens with a lifetime inside the 10-minute
 // storage buffer (exp - now <= 600s) made that skip systematic: credentials
@@ -329,8 +329,8 @@ func TestEnforceQuota_NoTokenHonorsFailMode(t *testing.T) {
 	}
 }
 
-// TestRunDesktopHelper_QuotaBlockedOnRefresh pins the desktop-helper (#761
-// follow-on): the --desktop silent refresh previously minted a Bedrock bearer
+// TestRunDesktopHelper_QuotaBlockedOnRefresh pins the desktop-helper (a
+// follow-on to the quota-order fix): the --desktop silent refresh previously minted a Bedrock bearer
 // token with NO quota check at all. With CLAUDE_HELPER_CONTEXT=silent (no
 // interactive fallback), a quota block must exit 1 without touching STS and
 // without emitting a token.

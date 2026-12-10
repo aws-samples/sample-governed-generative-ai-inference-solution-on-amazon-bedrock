@@ -8,7 +8,7 @@ When packaging only Windows from macOS/Linux with ``enable_codebuild=True``,
 returns ``None`` (no local binary yet). ``built_executables`` is therefore empty
 even though the build was submitted successfully.
 
-Commit 076da39 (#338, the Go rewrite) dropped the ``windows_codebuild_pending``
+The Go rewrite dropped the ``windows_codebuild_pending``
 escape hatch, so the bare ``if not built_executables`` guard fired and the
 command printed "Error: No binaries were successfully built." and returned 1 -
 even though the CodeBuild build was running fine (confirmed live: the command

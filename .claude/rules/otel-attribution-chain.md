@@ -44,7 +44,6 @@ OIDC token (email, sub, groups)
 - Sidecar: verify local cache file read correctly
 - Proxy: verify ALB-forwarded headers match expected format
 
-*Issues: #361, #365, #441, #446*
 
 ## CoWork 3P Telemetry Path
 

@@ -28,7 +28,7 @@ config["section"]["key"] = getattr(profile, "new_field", default)
 ```
 
 A round-trip test (save → reload → assert equality) must cover all fields.
-PRs #436, #619, and #624 all fixed fields that were saved but not reloaded.
+Three separate fixes were needed for fields that were saved but not reloaded.
 
 ## Optional Section Safety
 
@@ -56,6 +56,5 @@ type ProfileConfig struct {
 }
 ```
 
-## Related Issues
-#436, #619, #624 — init round-trip data loss
-Missing fields cause silent failures in credential process.
+## Why it matters
+Init round-trip data loss: missing fields cause silent failures in credential process.

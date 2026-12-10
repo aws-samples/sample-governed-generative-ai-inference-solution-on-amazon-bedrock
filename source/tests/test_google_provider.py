@@ -1,7 +1,7 @@
 # ABOUTME: Tests for Google OIDC provider support
 # ABOUTME: Validates provider detection, token endpoint handling, and deploy parameter wiring
 
-"""Tests for Google OIDC provider integration (#414)."""
+"""Tests for Google OIDC provider integration."""
 
 from pathlib import Path
 

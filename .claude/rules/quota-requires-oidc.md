@@ -32,5 +32,3 @@ if profile.effective_auth_type == "oidc":
     # Deploy quota stack (misses IDC!)
 ```
 
-## Related Issues
-#287, #337, #454, #458, #524, #597, #598, #611

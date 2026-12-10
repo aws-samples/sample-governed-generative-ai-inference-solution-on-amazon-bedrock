@@ -1,9 +1,7 @@
 # Windows installer end-to-end proof (standard user, native Windows)
 #
-# WHAT THIS CLOSES (when green): the single remaining blocker on Wave 4 track
-# Closes the standing gap: "run install.bat end-to-end under a
-# standard-user native Windows runner" — which also gates A6 and the
-# security review ("A3 installer transactions, native Windows proof").
+# WHAT THIS CLOSES (when green): the standing gap "run install.bat end-to-end
+# under a standard-user native Windows runner".
 # 4 of the 5 guarded installer-transaction tests in
 # source/tests/cli/commands/test_windows_installer_transaction.py passed on
 # CodeBuild Windows; the 5th (install.bat end-to-end) is structurally
@@ -363,7 +361,7 @@ jobs:
 
       # HAPPY PATH: install.bat end-to-end as the standard user, in a home
       # directory containing a space (same hard case as the guarded unit
-      # test). This is the A3 blocked_on item itself.
+      # test). This is the standing gap itself.
       - name: install.bat end-to-end as standard user
         run: |
           . (Join-Path $env:RUNNER_TEMP 'gip-e2e-helpers.ps1')
@@ -409,7 +407,7 @@ jobs:
 
       # MID-INSTALL FAILURE: lock a later transaction target (otel-helper.ps1)
       # so its quarantine Move fails AFTER earlier owned targets were already
-      # moved to quarantine. The Wave 4 guarantee: everything is restored, the
+      # moved to quarantine. The guarantee: everything is restored, the
       # AWS config is untouched, and no quarantine/staged files are stranded.
       - name: Injected mid-install failure rolls back and restores owned files
         run: |
@@ -521,7 +519,7 @@ jobs:
             '| Foreign AWS profile refused before any change | pass |'
             '| Duplicate AWS sections abort -InstallAll without committing | pass |'
             ''
-            'This closes the Wave 4 A3 blocked_on item "run install.bat end-to-end'
-            'under a standard-user native Windows runner" (see assets/docs/OPEN_ITEMS.md OI-1).'
+            'This closes the standing gap "run install.bat end-to-end'
+            'under a standard-user native Windows runner".'
             'See the workflow header for what this run does NOT prove.'
           ) | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8

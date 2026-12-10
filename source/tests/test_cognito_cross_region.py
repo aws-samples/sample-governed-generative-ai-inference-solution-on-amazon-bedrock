@@ -1,10 +1,10 @@
 # ABOUTME: Static analysis tests ensuring Cognito issuer/provider URLs derive their region from
-# ABOUTME: the User Pool ID, not the deployment region (AWS::Region). Prevents regression of issue #596.
+# ABOUTME: the User Pool ID, not the deployment region (AWS::Region).
 
 """Cognito cross-region deployment tests.
 
 Bug this prevents:
-- #596: When the Cognito User Pool lives in a different region than the stack
+- When the Cognito User Pool lives in a different region than the stack
   (e.g. pool in eu-west-1, infra in eu-west-3), the OIDC provider / identity-pool
   provider name was built from ${AWS::Region}, pointing at the wrong region and
   failing deployment. The pool's region is encoded in its ID (<region>_<id>), so
@@ -41,12 +41,12 @@ def _read(template: str) -> str:
 
 @pytest.mark.parametrize("template", COGNITO_TEMPLATES)
 def test_no_cognito_issuer_uses_deployment_region(template):
-    """No cognito-idp issuer/provider URL may be built from ${AWS::Region} (issue #596)."""
+    """No cognito-idp issuer/provider URL may be built from ${AWS::Region}."""
     content = _read(template)
     bad = _BAD_PATTERN.findall(content)
     assert not bad, (
         f"{template} builds a Cognito issuer URL from ${{AWS::Region}} ({len(bad)} site(s)). "
-        "Derive the region from the User Pool ID instead (see issue #596)."
+        "Derive the region from the User Pool ID instead."
     )
 
 

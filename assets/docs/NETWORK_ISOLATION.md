@@ -112,7 +112,7 @@ Every network path in the platform, and whether it can be private today:
 
 ## Example VPC endpoint template
 
-The platform does not ship or manage a VPC endpoint stack this wave — most
+The platform does not ship or manage a VPC endpoint stack today — most
 isolation-minded enterprises bring their own VPC and endpoint management, and
 [QUICK_START.md](../../QUICK_START.md) already points BYO-VPC customers at the
 existing-VPC wizard option. The snippet below is a **copy-paste starting point**,
@@ -204,7 +204,7 @@ Notes:
   pattern so requests without the key are not over-denied.
 - Scope the deny to Bedrock runtime actions only — the quota API (execute-api)
   and OTEL (ALB) do not traverse the Bedrock VPC endpoint.
-- This ships as documented JSON this wave, not a template parameter
+- This ships as documented JSON, not a template parameter
   ([ADR-0019](adr/0019-multi-account-network-isolation-doc-first.md)). Apply it
   by editing the deployed auth stack's role policy through your change process.
 

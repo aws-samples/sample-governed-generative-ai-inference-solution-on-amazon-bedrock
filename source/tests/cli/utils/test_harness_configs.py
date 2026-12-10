@@ -67,7 +67,7 @@ class TestOpenCodeGenerator:
         assert "mcp" not in parsed
 
     def test_mcp_proxy_emits_local_stdio_entry(self):
-        """Pin R10 §3.2: type local + credential-process --mcp-proxy command, enabled."""
+        """Pin the entry shape: type local + credential-process --mcp-proxy command, enabled."""
         parsed = json.loads(generate_opencode_config(PROFILE, REGION, MODEL_IDS, mcp_proxy=MCP_PROXY).content)
         entry = parsed["mcp"]["agentcore-websearch"]
         assert entry == {
@@ -83,7 +83,7 @@ class TestOpenCodeGenerator:
         }
 
     def test_mcp_proxy_never_emits_remote_type(self):
-        """R10 risk 7: remote-type entries trigger OpenCode's browser OAuth on 401."""
+        """Remote-type entries trigger OpenCode's browser OAuth on 401."""
         content = generate_opencode_config(PROFILE, REGION, MODEL_IDS, mcp_proxy=MCP_PROXY).content
         assert '"remote"' not in content
 
@@ -201,7 +201,7 @@ class TestCodexGenerator:
         assert "mcp_servers" not in parsed
 
     def test_mcp_proxy_emits_stdio_server_entry(self):
-        """Pin R10 §3.3: [mcp_servers.agentcore-websearch] command + args, valid TOML."""
+        """Pin [mcp_servers.agentcore-websearch] command + args, valid TOML."""
         parsed = tomllib.loads(generate_codex_config(PROFILE, REGION, MODEL_IDS, mcp_proxy=MCP_PROXY).content)
         entry = parsed["mcp_servers"]["agentcore-websearch"]
         assert entry == {
@@ -211,7 +211,7 @@ class TestCodexGenerator:
         assert parsed["model_provider"] == "amazon-bedrock-runtime"
 
     def test_mcp_proxy_never_uses_static_bearer_options(self):
-        """R10: bearer_token_env_var / http_headers are static and die at token expiry."""
+        """bearer_token_env_var / http_headers are static and die at token expiry."""
         parsed = tomllib.loads(generate_codex_config(PROFILE, REGION, MODEL_IDS, mcp_proxy=MCP_PROXY).content)
         entry = parsed["mcp_servers"]["agentcore-websearch"]
         for key in ("url", "bearer_token_env_var", "http_headers", "env_http_headers"):
@@ -240,7 +240,7 @@ class TestAiderGenerator:
         assert ".env" in cfg.setup_instructions
 
     def test_mcp_proxy_is_ignored_no_mcp_content(self):
-        """R10 verdict: Aider has no MCP support — docs pointer only, no config change."""
+        """Aider has no MCP support — docs pointer only, no config change."""
         with_proxy = generate_aider_config(PROFILE, REGION, MODEL_IDS, mcp_proxy=MCP_PROXY)
         without = generate_aider_config(PROFILE, REGION, MODEL_IDS)
         assert with_proxy.content == without.content
@@ -261,7 +261,7 @@ class TestPiGenerator:
         assert "https://pi.dev/docs/latest/providers#amazon-bedrock" in cfg.setup_instructions
 
     def test_mcp_proxy_is_ignored_no_mcp_content(self):
-        """R10 verdict: Pi has no MCP by design — docs pointer only, no config change."""
+        """Pi has no MCP by design — docs pointer only, no config change."""
         with_proxy = generate_pi_config(PROFILE, REGION, MODEL_IDS, mcp_proxy=MCP_PROXY)
         without = generate_pi_config(PROFILE, REGION, MODEL_IDS)
         assert with_proxy.content == without.content

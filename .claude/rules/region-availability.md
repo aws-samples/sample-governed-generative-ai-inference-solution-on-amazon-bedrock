@@ -28,6 +28,3 @@ Mappings:
 S3BucketPolicy:
   Principal: { AWS: "arn:aws:iam::127311923021:root" }
 ```
-
-## Related Issues
-#125, #187, #212, #213, #262, #354, #382

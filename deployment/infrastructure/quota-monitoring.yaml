@@ -20,6 +20,7 @@ Metadata:
         Parameters:
           - MonthlyCostLimitUsd
           - DailyCostLimitUsd
+          - UnknownModelPolicy
       - Label:
           default: "Enforcement"
         Parameters:
@@ -58,6 +59,8 @@ Metadata:
         default: "Monthly cost limit per user (USD, 0 = none)"
       DailyCostLimitUsd:
         default: "Daily cost limit per user (USD, 0 = none)"
+      UnknownModelPolicy:
+        default: "Pricing of model IDs without a known rate"
       MonthlyEnforcementMode:
         default: "Monthly limit enforcement (alert or block)"
       DailyEnforcementMode:
@@ -178,6 +181,23 @@ Parameters:
     Description: >-
       Daily cost limit per user in USD (cost mode only). 0 = no limit.
       Example: 50 = block at $50/day estimated spend.
+
+  UnknownModelPolicy:
+    Type: String
+    Default: 'default_family'
+    AllowedValues:
+      - 'default_family'
+      - 'zero_and_warn'
+      - 'max_family_and_warn'
+    Description: >-
+      How the quota monitor prices a model ID that has no rate in
+      shared/pricing.py (for example an Amazon Nova, Meta Llama or Qwen ID).
+      'default_family' uses Claude Sonnet rates, the same numbers as before
+      this setting; 'zero_and_warn' prices it at zero, so it never counts
+      toward a USD budget; 'max_family_and_warn' uses the highest short-context
+      rate per token type in the price table, which over-counts a model priced
+      below those rates. Each policy logs a warning per model ID and the
+      UnknownModelPriced metric that the unknown-model alarm watches.
 
   MeteringMode:
     Type: String
@@ -335,7 +355,7 @@ Resources:
 
   # Customer-managed key for the quota alert topic. The AWS-managed aws/sns
   # key cannot be used here: its key policy is fixed and does not grant
-  # cloudwatch.amazonaws.com / events.amazonaws.com, so the three alarms below
+  # cloudwatch.amazonaws.com / events.amazonaws.com, so the four alarms below
   # (and the model-lifecycle Health rule that reuses this topic) could not
   # publish (SNS Developer Guide, "Enable compatibility between event sources
   # from AWS services and encrypted topics":
@@ -390,8 +410,8 @@ Resources:
               - kms:GenerateDataKey*
               - kms:Decrypt
             Resource: '*'
-          # QuotaCheckErrorsAlarm, QuotaMonitorErrorsAlarm, QuotaApi5xxAlarm
-          # (and the same-account alarms of the metering and model-lifecycle
+          # QuotaCheckErrorsAlarm, QuotaMonitorErrorsAlarm, QuotaMonitorUnknownModelAlarm,
+          # QuotaApi5xxAlarm (and the same-account alarms of the metering and model-lifecycle
           # stacks when they reuse this topic through their AlarmTopicArn /
           # AlertTopicArn parameters).
           - Sid: CloudWatchAlarmsPublish
@@ -429,7 +449,7 @@ Resources:
         - Key: Purpose
           Value: Quota monitoring notifications
 
-  # Service publishers need an explicit topic grant: the three alarms below
+  # Service publishers need an explicit topic grant: the four alarms below
   # (plus the metering and memory stack alarms that reuse this topic) publish
   # as cloudwatch.amazonaws.com, and the model-lifecycle AWS Health rule as
   # events.amazonaws.com. The monitor Lambdas publish with their execution
@@ -616,6 +636,7 @@ Resources:
           DAILY_COST_LIMIT_USD: !Ref DailyCostLimitUsd
           ENABLE_FINEGRAINED_QUOTAS: !Ref EnableFinegrainedQuotas
           METRICS_REGION: !Ref 'AWS::Region'
+          UNKNOWN_MODEL_POLICY: !Ref UnknownModelPolicy
       Code: ./lambda-functions/quota_monitor/
 
   # EventBridge Rule to run quota monitor every 15 minutes
@@ -983,6 +1004,29 @@ Resources:
       MetricName: MonitorFailures
       Statistic: Sum
       Period: 300
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !If [CreateTopic, !Ref QuotaAlertTopic, !Ref AlertTopicArn]
+
+  # shared/pricing.py logs one warning per model ID without a known rate, per
+  # function instance, as an embedded metric (GIP/Pricing UnknownModelPriced).
+  QuotaMonitorUnknownModelAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: >-
+        The quota monitor priced a model ID that has no rate in the price
+        table, using the UnknownModelPolicy rates. Search the gip-quota-monitor
+        log group for event unknown_model_default_family to see the model ID.
+      Namespace: GIP/Pricing
+      MetricName: UnknownModelPriced
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref QuotaMonitorFunction
+      Statistic: Sum
+      Period: 900
       EvaluationPeriods: 1
       Threshold: 0
       ComparisonOperator: GreaterThanThreshold

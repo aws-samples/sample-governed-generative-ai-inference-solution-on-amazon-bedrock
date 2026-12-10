@@ -3,7 +3,7 @@
 
 """AgentCore Memory tools Lambda (gateway MCP target).
 
-SECURITY MODEL (ADR-0016, R9 F7/F8): a plain Lambda gateway target receives
+SECURITY MODEL (ADR-0016): a plain Lambda gateway target receives
 NO JWT claims — the event carries only the tool's inputSchema arguments and
 the client context carries only gateway metadata. The caller's identity
 (actorId) therefore:
@@ -11,7 +11,7 @@ the client context carries only gateway metadata. The caller's identity
 1. is NEVER accepted from tool arguments — any identity-looking argument a
    client smuggles in is ignored;
 2. is derived exclusively from the Authorization header the gateway forwards
-   to this target (``MetadataConfiguration.AllowedRequestHeaders`` — R9 Q1).
+   to this target (``MetadataConfiguration.AllowedRequestHeaders``).
    The token's signature was already validated by the gateway's CUSTOM_JWT
    authorizer, and this function is only invokable by the gateway's execution
    role (Lambda resource policy), so the payload is decoded without a second
@@ -117,7 +117,7 @@ def _decode_jwt_claims(token):
 
 
 def _find_authorization(event, context):
-    """Locate the gateway-forwarded Authorization value (R9 Q1).
+    """Locate the gateway-forwarded Authorization value.
 
     Where a Lambda target surfaces AllowedRequestHeaders is undocumented, so
     every plausible location is checked: the client context custom map and a
@@ -167,7 +167,7 @@ def _tool_name(context):
     """Extract the bare tool name from the gateway context.
 
     The gateway delivers '<target_name>___<tool_name>' in
-    client_context.custom['bedrockAgentCoreToolName'] (R9 F8).
+    client_context.custom['bedrockAgentCoreToolName'].
     """
     custom = getattr(getattr(context, "client_context", None), "custom", None)
     full = (custom or {}).get("bedrockAgentCoreToolName", "") if isinstance(custom, dict) else ""
@@ -299,7 +299,7 @@ def lambda_handler(event, context):
     """Dispatch one gateway tool call.
 
     ``event`` contains ONLY the tool's schema arguments (plus, possibly, a
-    forwarded ``headers`` map — R9 Q1). Any identity-looking argument in the
+    forwarded ``headers`` map). Any identity-looking argument in the
     event is deliberately ignored.
     """
     tool = _tool_name(context)

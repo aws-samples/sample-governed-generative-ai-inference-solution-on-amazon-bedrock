@@ -78,7 +78,7 @@ Verify all documents use identical installation commands:
 
 ```bash
 # Add marketplace
-/plugin marketplace add aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock
+/plugin marketplace add aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock
 
 # Install plugin
 /plugin install epcc-workflow
@@ -139,7 +139,7 @@ All code examples must:
 **Example 2: Team Configuration**
 ```json
 {
-  "requiredMarketplaces": ["aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock"],
+  "requiredMarketplaces": ["aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock"],
   "requiredPlugins": [
     "epcc-workflow@aws-claude-code-plugins",
     "security@aws-claude-code-plugins"

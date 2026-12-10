@@ -2,7 +2,8 @@
 # ABOUTME: load into the current Profile dataclass without error.
 
 """Verify that Profile.from_dict() accepts config.json files written by every
-major release between upstream pre-Direct-IAM (Sep 2025) and our fork HEAD.
+major release between the pre-Direct-IAM config schema (Sep 2025) and the
+current schema.
 
 The customer-side scenario we're protecting: an IT admin who stored a profile
 a year ago with `~/.gip/profiles/gip.json` does `git pull` + `gip
@@ -69,7 +70,7 @@ def test_provider_type_autodetected_from_okta_domain() -> None:
 
 
 def test_upstream_current_azure_fields_nullable() -> None:
-    """Upstream's current config has null Azure confidential-client fields.
+    """A config may carry null Azure confidential-client fields.
     They must deserialize as None, not fail.
     """
     data = json.loads((FIXTURE_DIR / "upstream_current.json").read_text())

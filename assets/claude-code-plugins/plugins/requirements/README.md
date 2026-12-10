@@ -376,8 +376,7 @@ MIT-0 - See [LICENSE](../../LICENSE) for details.
 
 ## Support
 
-- **Issues**: [GitHub Issues](https://github.com/aws-samples/guidance-for-claude-code-with-amazon-bedrock/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/aws-samples/guidance-for-claude-code-with-amazon-bedrock/discussions)
+- **Issues**: [GitHub Issues](https://github.com/aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock/issues)
 - **Documentation**: [Full Documentation](../../docs/)
 
 ## Related Plugins

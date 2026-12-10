@@ -52,7 +52,9 @@ Secrets Manager (`Secrets:` block, `:469-476`). Commit `d6cae33`.
 
 ## Evidence
 
-- `deployment/legacy/claude-apps-gateway.yaml` (historical implementation).
+- `deployment/legacy/claude-apps-gateway.yaml` (historical implementation; a
+  file from before the first public release that this repository does not
+  contain).
 - Commit `d6cae33` ("gateway.yaml is rendered by CloudFormation into the task
   definition with ${ENV} placeholders so secrets are injected by ECS and
   never stored in the config").

@@ -283,7 +283,7 @@ digest into private ECR and override `CollectorImage`; see
 | `AWS::KMS::Key` | `kms` | 1 (conditional, `QuotaAlertTopicKey`) |
 | `AWS::KMS::Alias` | `kms` | 1 (conditional, `QuotaAlertTopicKeyAlias`) |
 | `AWS::Events::Rule` | `events` | 1 + 1 when bypass detection is enabled |
-| `AWS::CloudWatch::Alarm` | `cloudwatch` | 3 |
+| `AWS::CloudWatch::Alarm` | `cloudwatch` | 4 |
 | `AWS::ApiGatewayV2::Api` | `apigateway` | 1 |
 | `AWS::ApiGatewayV2::Authorizer` | `apigateway` | 1 in JWT/OIDC mode only |
 | `AWS::ApiGatewayV2::Integration` | `apigateway` | 1 |
@@ -332,7 +332,7 @@ monthly customer-managed-key charge.
 | `AWS::Lambda::Function` | `lambda` | 2 |
 | `AWS::Lambda::Permission` | `lambda` | 1 |
 | `AWS::SQS::Queue` | `sqs` | 1 (dead-letter queue, `alias/aws/sqs`) |
-| `AWS::CloudWatch::Alarm` | `cloudwatch` | 5 |
+| `AWS::CloudWatch::Alarm` | `cloudwatch` | 6 |
 | `Custom::BedrockInvocationLoggingConfig` | `cloudformation` | 1 |
 
 **IAM actions required for deployment:**

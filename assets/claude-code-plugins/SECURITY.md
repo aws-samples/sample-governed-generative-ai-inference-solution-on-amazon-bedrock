@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Claude Code Advanced Patterns repository is designed to provide secure, production-ready development workflows and automation patterns. This document outlines our security practices and provides guidance for safe usage.
+The example Claude Code plugins in this repository are designed to provide secure development workflows and automation patterns. This document outlines our security practices and provides guidance for safe usage.
 
 ## 🔒 Security Commitment
 

@@ -1,13 +1,13 @@
 # ABOUTME: Tests for the memory_sweeper Lambda (extracted-only T+24h raw-event purge)
-# ABOUTME: Covers cutoff selection, pagination, and fail-visible error propagation (A5)
+# ABOUTME: Covers cutoff selection, pagination, and fail-visible error propagation
 
 """Tests for the memory_sweeper Lambda.
 
 The sweeper approximates delete-after-extraction (Kinesis correlation is
-impossible — R9 F14): every raw event older than PURGE_AGE_HOURS is deleted;
+impossible): every raw event older than PURGE_AGE_HOURS is deleted;
 younger events are left for extraction to complete. Delete failures are
 counted, the sweep continues, and the invocation raises at the end so the
-Errors alarm fires (fail-visible, A5).
+Errors alarm fires (fail-visible).
 """
 
 from __future__ import annotations
@@ -101,7 +101,7 @@ def test_paginates_all_levels():
 
 def test_delete_failure_is_counted_and_raised_fail_visible():
     """One bad event doesn't stop the sweep, but the handler raises at the
-    end so the Errors alarm fires (A5)."""
+    end so the Errors alarm fires."""
     module = _load_sweeper()
     ancient = datetime(2020, 1, 1, tzinfo=timezone.utc)
     events = [

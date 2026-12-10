@@ -2,21 +2,21 @@
 
 Deep review of this guidance against the requirements of a governed,
 enterprise-ready Bedrock inference platform (per-user budgets, model
-entitlements, data residency, scale). Branch based on `beta` at `d7b435f`.
+entitlements, data residency, scale).
 
 This document started as the enterprise hardening review ledger and now records
-which findings have been resolved in this branch, which are partially
-addressed, and which remain follow-ups.
+which findings have been resolved, which are partially addressed, and which remain
+follow-ups. Commit hashes refer to development history from before the public release.
 
-## What this branch changes
+## What the hardening work changed
 
 | Commit | Summary |
 |---|---|
 | `fix(quota)` | Cost-based limits ($ budgets, the wizard's recommended mode) now work end-to-end without fine-grained DynamoDB policies. Previously the wizard's cost answers never reached `deploy`, the template's `QuotaMode`/`MonthlyCostLimitUsd`/`DailyCostLimitUsd` parameters were wired to nothing, and the quota_check Lambda's env-default path required `MONTHLY_TOKEN_LIMIT > 0` (always 0 in cost mode → unlimited). Also: token prompts no longer run in cost mode and overwrite the zeroed limits; the monthly-enforcement answer is persisted (was always resetting to "block"); cost limits are first-class `QuotaPolicy` schema fields with export/import round-trip. |
 | `feat` | Claude Apps Gateway and Desktop bootstrap now mirror the exact `aws-samples/anthropic-on-aws` subtrees with pinned provenance and tested PR-only updates. Local deploy implementations are retired; explicit destroy remains for legacy GIP stacks. |
-| `docs` | Truth pass: WEB_SEARCH.md was a committed `git show` artifact; IDC "coming soon" contradiction; 8h vs 12h session lifetime; stale `.ccwb-config/` path; presigned-URL default (48h, not 7d); broken links/anchors; collector sizing. |
+| `docs` | Truth pass: WEB_SEARCH.md was a committed `git show` artifact; IDC "coming soon" contradiction; 8h vs 12h session lifetime; stale config-directory path; presigned-URL default (48h, not 7d); broken links/anchors; collector sizing. |
 
-## Findings not changed in this branch (recommended follow-ups)
+## Findings and recommended follow-ups
 
 ### Governance / security
 
@@ -27,7 +27,7 @@ addressed, and which remain follow-ups.
    allowed regions — including non-Anthropic models — regardless of
    `managed-settings.json` model locks. Options: (a) optional
    template parameter narrowing resources to `foundation-model/anthropic.*` +
-   `inference-profile/<prefix>.anthropic.*`, (b) recommend the upstream apps
+   `inference-profile/<prefix>.anthropic.*`, (b) recommend the Claude apps
    gateway where hard model entitlements are
    required.
 2. **Cost-attribution identity is client-asserted.** **RESOLVED** (ADR-0015: opt-in `SessionNameBinding=email|sub` template parameter binds `sts:RoleSessionName` to the IdP-signed claim via a trust-policy condition; the earlier note that "cryptographic binding is impossible for generic OIDC" was wrong — IAM's Default OIDC mapping exposes `email`/`sub` as trust-policy condition keys for any IdP. Default `none` preserves prior behavior).  In Direct STS mode the
@@ -65,7 +65,7 @@ addressed, and which remain follow-ups.
    (`RESOURCE_INVENTORY.md`, distribution stack) — an anti-pattern many
    enterprise SCPs block outright; role-based presigning would remove it.
 
-### Cost-mode follow-ups (building on this branch's fix)
+### Cost-mode follow-ups (building on the cost-limit fix)
 
 7. **quota_monitor SNS warnings are token-only.** **RESOLVED** (`df07bbf`).  The 80/90% warning
    alerts compare tokens against token thresholds
@@ -102,8 +102,8 @@ addressed, and which remain follow-ups.
     saved `monthly_limit`; regression assertion added to
     `tests/cli/commands/test_init_quota_roundtrip.py`.
 12. **`CHANGELOG.md` is a stub**: **RESOLVED** — replaced with a
-    Keep-a-Changelog file summarizing this fork's changes and the
-    v2.5.1/v2.5.2 beta history from git.
+    Keep-a-Changelog file that records this repository's
+    changes.
 
 ### Scale / enterprise operability
 
@@ -138,7 +138,7 @@ addressed, and which remain follow-ups.
 
 ## Verification
 
-Last full run: 2026-08-15, committed `live-validation-fixes` branch.
+Last full run: 2026-08-15.
 
 - Python 3.12 active suite: 2982 passed, 32 skipped, 1 xpassed. Python 3.13 full
   suite: 3124 passed, 32 skipped, 1 xpassed, followed by focused validation of

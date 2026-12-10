@@ -239,7 +239,7 @@ Resources:
             {
               "type": "text",
               "x": 0, "y": 0, "width": 24, "height": 2,
-              "properties": { "markdown": "## CoWork (Claude Desktop) — Telemetry Dashboard\n\nMetrics extracted from CoWork events via CloudWatch Metric Filters on `/aws/gip/cowork-events`.\n\n**Note:** CoWork 3P events include a `user.id` attribute (device/installation UUID). Per-device metric dimensions are planned ([#585](https://github.com/aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock/issues/585)). Current metrics are aggregate across the deployment." }
+              "properties": { "markdown": "## CoWork (Claude Desktop) — Telemetry Dashboard\n\nMetrics extracted from CoWork events via CloudWatch Metric Filters on `/aws/gip/cowork-events`.\n\n**Note:** CoWork 3P events include a `user.id` attribute (device/installation UUID). Metrics are aggregate across the deployment; there are no per-device dimensions." }
             },
             {
               "type": "metric",

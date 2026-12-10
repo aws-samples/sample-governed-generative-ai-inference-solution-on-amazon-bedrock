@@ -43,15 +43,14 @@ Let's connect Claude Code to the plugins marketplace. This is like adding an app
 
 ```bash
 # Add the AWS Samples marketplace
-/plugin marketplace add aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock
+/plugin marketplace add aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock
 ```
 
-**What just happened**: Claude Code connected to a curated collection of 11 production-ready plugins. Think of it as unlocking a toolbox of specialized development assistants.
+**What just happened**: Claude Code connected to a collection of 14 example plugins. Think of it as unlocking a toolbox of specialized development assistants.
 
 **Expected result**: You should see a confirmation message like:
 ```
-✓ Marketplace added: aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock
-  11 plugins available
+Successfully added marketplace: aws-claude-code-plugins
 ```
 
 **Checkpoint**: You should see confirmation that the marketplace was added. This means you now have access to all available plugins.
@@ -65,12 +64,12 @@ Let's confirm the marketplace is working:
 /plugin
 ```
 
-**Expected result**: You'll see an interactive list showing all 11 plugins, including:
+**Expected result**: You'll see an interactive list showing all 14 plugins, including:
 - epcc-workflow (Explore-Plan-Code-Commit)
 - documentation (Diataxis framework)
 - security (Security scanning)
 - testing (QA and quality gates)
-- And 7 more...
+- And 10 more...
 
 **What this means**: The marketplace is connected and you can now install any plugin from this collection.
 
@@ -353,7 +352,7 @@ Error: Cannot connect to marketplace
 claude --version
 
 # Try adding marketplace again
-/plugin marketplace add aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock
+/plugin marketplace add aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock
 ```
 
 ### Problem: Plugin installation fails
@@ -366,9 +365,9 @@ Error: Plugin not found
 # List marketplaces
 /plugin marketplace list
 
-# Should show: aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock
+# Should show: aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock
 # If not, add it again
-/plugin marketplace add aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock
+/plugin marketplace add aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock
 ```
 
 ### Problem: EPCC commands not found
@@ -459,6 +458,6 @@ Welcome to the EPCC community!
 ---
 
 **Need Help?**
-- [Report issues](https://github.com/aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock/issues)
+- [Report issues](https://github.com/aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock/issues)
 - [Read the complete documentation](../../README.md)
 - [Back to Documentation Hub](../README.md)

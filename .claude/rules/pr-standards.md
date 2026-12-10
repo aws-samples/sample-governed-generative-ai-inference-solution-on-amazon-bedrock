@@ -29,5 +29,5 @@ All CLI commands (`deploy`, `package`, `destroy`, `init`, `test`) must:
 - Exit non-zero (1) on any failure
 - Never silently return 0 when an operation failed
 
-Test every failure path returns non-zero. PRs #559 and #565 both fixed
+Test every failure path returns non-zero. Two separate fixes were needed for
 `destroy` silently exiting 0 on stack deletion failures.

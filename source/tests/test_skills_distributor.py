@@ -139,7 +139,7 @@ def _record(
 
 @pytest.fixture()
 def legacy_approved_state():
-    """Exact pre-A1 registry metadata and schema-v1 consumer lock shapes."""
+    """Exact legacy registry metadata and schema-v1 consumer lock shapes."""
     artifact = {
         "s3_uri": "s3://skills-bucket/skills/code-review/1.2.0/",
         "zip_url": "https://skills-bucket.s3.us-east-1.amazonaws.com/skills/code-review/1.2.0.zip",

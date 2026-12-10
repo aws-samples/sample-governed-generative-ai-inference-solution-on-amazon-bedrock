@@ -8,9 +8,9 @@ templates declare. These tests parse the actual templates and verify the
 CLI's parameter generation logic produces compatible values.
 
 Catches issues like:
-- #375: Invalid "bedrock-runtime:" action prefix in IAM policies
-- #313: Wrong stack_names key ('networking' instead of 's3')
-- #398: SSM parameter conflicts on stack updates
+- Invalid "bedrock-runtime:" action prefix in IAM policies
+- Wrong stack_names key ('networking' instead of 's3')
+- SSM parameter conflicts on stack updates
 """
 
 import sys
@@ -170,7 +170,7 @@ class TestIAMPolicyValidity:
 
     @pytest.mark.parametrize("template_path", _get_all_templates(), ids=lambda p: p.name)
     def test_iam_actions_use_valid_prefixes(self, template_path):
-        """All IAM actions must use valid service prefixes (catches #375)."""
+        """All IAM actions must use valid service prefixes (catches the invalid 'bedrock-runtime:' prefix)."""
         with open(template_path, encoding="utf-8") as f:
             content = yaml.load(f, Loader=CFNLoader)  # nosec B506
 

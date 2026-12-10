@@ -354,8 +354,8 @@ def compute_tracked_models(profile) -> list[str]:
 def lifecycle_check_regions(profile) -> list[str]:
     """Regions the lifecycle Lambda polls: the profile's allowed Bedrock regions.
 
-    GovCloud endpoints are only reachable from the GovCloud partition (R14
-    §1.2), so regions from the other partition are filtered out based on where
+    GovCloud endpoints are only reachable from the GovCloud partition, so
+    regions from the other partition are filtered out based on where
     the stack actually runs (profile.aws_region).
     """
     from governed_inference_platform.models import expand_region_sentinels
@@ -1112,7 +1112,7 @@ def build_websearch_params(profile) -> list[str]:
     ``get_websearch_region`` (region is no longer a template parameter).
     """
     discovery_url = _websearch_discovery_url(profile)
-    # The merged gateway template (PR #607) validates the inbound id_token's
+    # The merged gateway template validates the inbound id_token's
     # 'aud' claim against a single ClientId parameter (AllowedAudience: [ClientId]).
     # For an OIDC id_token aud == client_id, so client_id works for every
     # provider (Cognito, Okta, Auth0, Google, generic). Entra ID may override
@@ -1130,7 +1130,7 @@ def build_websearch_params(profile) -> list[str]:
     denylist = getattr(profile, "websearch_domain_denylist", None) or []
     if denylist:
         params.append(f"DomainExcludeList={','.join(denylist)}")
-    # Per-user entitlement (REVIEW #5): when entitled groups are configured,
+    # Per-user entitlement (HARDENING_REVIEW.md finding #5): when entitled groups are configured,
     # the template attaches a Cedar policy engine (OIDC only). PolicyMode is
     # only meaningful alongside EntitledGroups; the template default (LOG_ONLY)
     # applies when the profile does not set websearch_policy_mode.
@@ -1172,7 +1172,7 @@ def upstream_gateway_guidance(component: str = "gateway") -> str:
 
 # --- AgentCore Memory stack (opt-in, ADR-0016) --------------------------------
 # The memory stack attaches a second GatewayTarget to the EXISTING websearch
-# gateway (separate stack, plain-string GatewayIdentifier — R9 F17), so it
+# gateway (separate stack, plain-string GatewayIdentifier), so it
 # deploys into the websearch region and requires the websearch stack outputs.
 
 MEMORY_MODES = ("extracted-only", "full")
@@ -1223,7 +1223,7 @@ def build_memory_params(profile, gateway_id: str, gateway_role_arn: str) -> list
     ``gateway_id`` / ``gateway_role_arn`` come from the deployed websearch
     stack outputs (GatewayId / GatewayExecutionRoleArn) — the memory template
     takes them as plain parameters so the websearch template stays untouched
-    (axiom A1). IdentityPoolName seeds the Memory resource name, which is
+    (new features are additive). IdentityPoolName seeds the Memory resource name, which is
     replacement-on-update and must stay stable.
     """
     params = [
@@ -1444,9 +1444,7 @@ class DeployCommand(Command):
                         "[yellow]Quota monitoring requires user authentication "
                         "(OIDC or IAM Identity Center) and cannot be deployed without it.[/yellow]"
                     )
-                    console.print(
-                        "[dim]See issue #454. Enable OIDC or IDC authentication to deploy quota monitoring.[/dim]"
-                    )
+                    console.print("[dim]Enable OIDC or IDC authentication to deploy quota monitoring.[/dim]")
                     return 1
                 if profile.monitoring_enabled:
                     if getattr(profile, "quota_monitoring_enabled", False):
@@ -1831,7 +1829,7 @@ class DeployCommand(Command):
 
         Monitoring mode is the key gate: sidecar runs a local OTEL collector that
         ships metrics straight to CloudWatch, so it needs no VPC/ECS/ALB and no
-        Athena pipeline — only the CloudWatch dashboard. The #338 Go-rewrite
+        Athena pipeline — only the CloudWatch dashboard. The Go-rewrite
         refactor dropped this gate, so sidecar profiles were deploying the entire
         central stack (VPC + ECS + ALB + Athena), which fails in accounts that
         disallow new VPCs.
@@ -1877,7 +1875,7 @@ class DeployCommand(Command):
             # s3bucket stack for Lambda packaging; central scheduled it above, so
             # add it here for sidecar before the quota stack. Quota requires OIDC
             # or IDC (per-user identity); skip with a warning rather than letting
-            # CloudFormation fail mid-deploy (issue #454).
+            # CloudFormation fail mid-deploy.
             if getattr(profile, "quota_monitoring_enabled", False):
                 if profile.effective_auth_type in ("oidc", "idc"):
                     if not central_monitoring:
@@ -1893,8 +1891,7 @@ class DeployCommand(Command):
                         "user authentication (OIDC or IAM Identity Center).[/yellow]"
                     )
                     console.print(
-                        "[dim]Re-run 'gip init' with OIDC or IDC authentication to deploy "
-                        "quota monitoring. See issue #454.[/dim]"
+                        "[dim]Re-run 'gip init' with OIDC or IDC authentication to deploy quota monitoring.[/dim]"
                     )
 
         if getattr(profile, "enable_codebuild", False):
@@ -2977,7 +2974,7 @@ class DeployCommand(Command):
                     return 1
                 s3_bucket = s3_outputs["CfnArtifactsBucket"]
 
-                # Reuse the quota stack's alert topic when it exists (R14 §2.3);
+                # Reuse the quota stack's alert topic when it exists;
                 # otherwise the template creates a dedicated topic. The reused
                 # topic is KMS-encrypted, so its key ARN is passed too — the
                 # check Lambda needs kms:GenerateDataKey/kms:Decrypt on it to
@@ -3037,7 +3034,7 @@ class DeployCommand(Command):
 
                     # Seed the tracked-models SSM parameter from the profile
                     # (out-of-band put so a later rotation is a put-parameter,
-                    # not a stack update — R14 §2.3).
+                    # not a stack update).
                     import json as json_module
 
                     import boto3
@@ -3057,7 +3054,7 @@ class DeployCommand(Command):
                             + (" …" if len(tracked) > 4 else "")
                         )
                     except Exception as e:
-                        # A5: the stack is up but unseeded — the Lambda will log
+                        # Fail visibly: the stack is up but unseeded — the Lambda will log
                         # a warning daily until this is fixed. Surface it loudly.
                         console.print(
                             f"[red]✗ Could not seed tracked-models SSM parameter: {e}[/red]\n"
@@ -3239,7 +3236,7 @@ class DeployCommand(Command):
                     return 1
                 # The memory target attaches to the websearch gateway, so it
                 # deploys into the websearch region and needs that stack's
-                # GatewayId + GatewayExecutionRoleArn outputs (R9 F17 —
+                # GatewayId + GatewayExecutionRoleArn outputs (a
                 # plain-string GatewayIdentifier, websearch template untouched).
                 ws_region = get_websearch_region(profile)
                 cf = cf_manager if ws_region == profile.aws_region else CloudFormationManager(region=ws_region)

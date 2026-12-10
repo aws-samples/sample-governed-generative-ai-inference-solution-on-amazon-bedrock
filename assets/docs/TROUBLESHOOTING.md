@@ -18,7 +18,7 @@ If checks fail, the command prints a pre-filled GitHub issue URL — just click 
 | "Cloud authentication" error in Claude Code | Credential refresh expired (IDC) or browser auth failed (OIDC) | Run `credential-process --profile <name>` manually to re-authenticate |
 | Telemetry never reaches dashboard | `otel_collector_endpoint` missing from config | Run `gip deploy monitoring` then re-package |
 | `gip package` reports "no binaries built" | Go not installed or wrong version | Install Go 1.24+ and re-run |
-| Windows Defender blocks binaries | Unsigned Go executables trigger heuristic detection | Add install directory to exclusions (see [#649](https://github.com/aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock/issues/649)) |
+| Windows Defender blocks binaries | Unsigned Go executables trigger heuristic detection | Add the install directory to the Microsoft Defender exclusions; [WINDOWS_BUILD_SYSTEM.md](WINDOWS_BUILD_SYSTEM.md) explains how the binaries are built to avoid detections |
 | Region mismatch deployment failure | `aws_region` differs from Cognito/IdP region | Re-run `gip init` and verify region selection |
 | Landing page returns "Forbidden" after signing in | Identity headers rejected: expired session, or the stack was redeployed behind a new load balancer | Sign in again to refresh the session; if it persists, check the landing-page log group for `AUTHZ_ERROR` and re-run `gip deploy distribution` |
 

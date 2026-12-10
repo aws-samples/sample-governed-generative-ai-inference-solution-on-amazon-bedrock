@@ -12,7 +12,7 @@
 #   1 - Warning issued but command continues  
 #   2 - Security violation, command blocked (Claude will correct)
 #
-# Author: Claude Code Advanced Patterns
+# Author: example Claude Code plugins
 # Version: 1.0.0
 
 set -euo pipefail

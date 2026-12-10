@@ -271,7 +271,7 @@ class Profile:
         ""  # Absolute path override for the Cowork headersHelper (default: ~/gip/websearch-headers)
     )
 
-    # AgentCore Memory (opt-in content-bearing feature — axiom A3, ADR-0016).
+    # AgentCore Memory (opt-in content-bearing feature, ADR-0016).
     # Attaches user/org memory tools to the EXISTING web search gateway as a
     # second GatewayTarget (separate stack, independent lifecycle). Deploy-side
     # only: not written to the client config.json and NOT mirrored in the Go
@@ -397,7 +397,7 @@ class Profile:
             else:
                 data["auth_type"] = "none"
 
-        # Infer sso_enabled for profiles saved before PR #71 introduced the field:
+        # Infer sso_enabled for profiles saved before the field existed:
         # if provider_domain is set to a real value, SSO was enabled.
         if "sso_enabled" not in data:
             domain = data.get("provider_domain", "none")

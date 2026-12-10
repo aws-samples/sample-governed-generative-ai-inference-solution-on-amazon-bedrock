@@ -3,7 +3,7 @@
 
 """Tests for bare namespace commands.
 
-Prevents issue #264: running 'gip quota', 'gip config', or 'gip context'
+Prevents a regression: running 'gip quota', 'gip config', or 'gip context'
 without a subcommand returned 'command does not exist' instead of showing
 available subcommands.
 """

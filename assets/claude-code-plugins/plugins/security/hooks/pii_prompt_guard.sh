@@ -6,7 +6,7 @@
 # Last updated: 2026-06-01
 # Compatible with: claude-code 2.1.150+
 # Dependencies: bash 4+, jq (preferred), grep, sed
-# Maintainer: AWS Solutions Library (contributed via #494)
+# Maintainer: the maintainers of this repository (contributed by its author; see hooks/README.md)
 # Change log:
 #   2.0.1 (2026-06-01) — fix false positive: hyphenated UUID segments no longer
 #                         match CREDIT_CARD_16/AMEX or JP_MYNUMBER (boundary

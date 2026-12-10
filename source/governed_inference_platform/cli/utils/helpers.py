@@ -54,7 +54,7 @@ def clear_cached_credentials(profile_name: str) -> bool:
 
     Returns True if credentials were cleared, False otherwise.
 
-    Co-authored-by: peepeepopapapeepeepo (from PR #330)
+    Co-authored-by: peepeepopapapeepeepo
     """
     try:
         cred_path = Path.home() / ".aws" / "credentials"
@@ -89,7 +89,7 @@ def get_codebuild_region(profile) -> str:
     otherwise profile.aws_region. Single point of change for all
     CodeBuild client/stack/bucket lookups.
 
-    Co-authored-by: peepeepopapapeepeepo (from PR #330)
+    Co-authored-by: peepeepopapapeepeepo
     """
     return getattr(profile, "codebuild_region", None) or profile.aws_region
 

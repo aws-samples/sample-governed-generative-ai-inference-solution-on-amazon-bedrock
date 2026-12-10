@@ -1,4 +1,4 @@
-# ABOUTME: Regression tests for `gip deploy s3bucket` dispatch (review finding C-2)
+# ABOUTME: Regression tests for `gip deploy s3bucket` dispatch
 # ABOUTME: Pins that every stack the CLI's own error messages recommend is actually dispatchable
 
 """Regression tests for the `gip deploy s3bucket` recovery path.

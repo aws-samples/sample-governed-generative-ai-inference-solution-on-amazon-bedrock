@@ -449,7 +449,7 @@ Resources:
       # the old LB still owns it, producing:
       #   "target group cannot be associated with more than one load balancer"
       # Using the ALB ID keeps the name within the 32-char limit: "tg-" (3) +
-      # 16-char hex ID = 19 chars max. (issue #86 used !Sub '${AWS::StackName}-tg'
+      # 16-char hex ID = 19 chars max. (It first used !Sub '${AWS::StackName}-tg',
       # which exceeded the limit for long stack names; this approach avoids that.)
       Name: !Sub
         - 'tg-${AlbId}'

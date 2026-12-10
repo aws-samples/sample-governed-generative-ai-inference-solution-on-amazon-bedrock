@@ -1,7 +1,7 @@
 # ABOUTME: Regression tests for the "all-commercial" sentinel leaking into allowed_bedrock_regions
 # ABOUTME: Covers interactive/answers-file parity and rendered AllowedBedrockRegions param correctness
 
-"""Regression tests for the global-CRIS region sentinel (review finding C-1).
+"""Regression tests for the global-CRIS region sentinel.
 
 Global-CRIS catalog entries carry ``destination_regions: ["all-commercial"]``.
 Before the fix, interactive init assigned that sentinel verbatim to

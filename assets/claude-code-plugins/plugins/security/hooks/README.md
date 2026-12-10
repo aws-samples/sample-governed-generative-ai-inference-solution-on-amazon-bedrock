@@ -52,4 +52,4 @@ Installed per-project, these hooks run with **your** user permissions and can be
 
 ### Attribution
 
-Contributed via [issue #494](https://github.com/aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock/issues/494). Upstream source and a 76-assertion test suite: [timwukp/claude-code-on-aws-bedrock-best-practices](https://github.com/timwukp/claude-code-on-aws-bedrock-best-practices) (Apache-2.0; this copy relicensed MIT-0 to match the repository).
+Contributed by its author. Original source and a 76-assertion test suite: [timwukp/claude-code-on-aws-bedrock-best-practices](https://github.com/timwukp/claude-code-on-aws-bedrock-best-practices) (Apache-2.0; this copy relicensed MIT-0 to match the repository).

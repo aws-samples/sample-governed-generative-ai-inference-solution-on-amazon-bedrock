@@ -132,7 +132,7 @@ class TestDeployQuotaCommand:
 class TestResolveOidcConfig:
     """Regression tests for OIDC config resolution with SSO disabled.
 
-    Prevents issue #287: quota deploy crash when sso_enabled=False
+    Prevents a quota deploy crash when sso_enabled=False
     because no valid JWT issuer URL exists.
     """
 
@@ -248,7 +248,7 @@ class TestResolveOidcConfig:
 
 
 class TestQuotaSkippedWhenSsoDisabled:
-    """Regression tests for issue #454.
+    """Regression tests for deploying quota monitoring without SSO.
 
     Quota monitoring requires per-user JWT tokens from an OIDC provider.
     When SSO is disabled, the quota stack must be skipped at deploy time
@@ -294,7 +294,7 @@ class TestQuotaSkippedWhenSsoDisabled:
             stacks.append("cowork-dashboard")
             if getattr(profile, "analytics_enabled", True):
                 stacks.append("analytics")
-            # Issue #454: only schedule quota stack when SSO is enabled.
+            # Only schedule the quota stack when SSO is enabled.
             if getattr(profile, "quota_monitoring_enabled", False):
                 if getattr(profile, "sso_enabled", True):
                     stacks.append("quota")
@@ -312,8 +312,7 @@ class TestQuotaSkippedWhenSsoDisabled:
         profile = self._make_profile(sso_enabled=False, quota_enabled=True)
         stacks = self._stacks_for_profile(profile)
         assert "quota" not in stacks, (
-            "Quota stack must not be scheduled when SSO is disabled "
-            "(would fail CloudFormation with 'Invalid issuer' — see issue #454)"
+            "Quota stack must not be scheduled when SSO is disabled (would fail CloudFormation with 'Invalid issuer')"
         )
         assert "auth" not in stacks  # sanity: SSO-disabled skips auth stack
         # Other monitoring stacks still scheduled.

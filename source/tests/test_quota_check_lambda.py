@@ -581,7 +581,7 @@ class TestFailModeValidation:
 
 
 class TestIdcUsernameIdentity:
-    """Tests for IAM Identity Center username-based identity resolution (#592 feedback)."""
+    """Tests for IAM Identity Center username-based identity resolution."""
 
     @pytest.fixture
     def base_env(self):
@@ -651,7 +651,7 @@ class TestIdcUsernameIdentity:
 class TestCostBasedEnforcement:
     """Tests that cost-based quota enforcement reads the correct DDB attributes.
 
-    Regression tests for issue #746: monthly cost enforcement was broken because:
+    Regression tests: monthly cost enforcement was broken because:
     1. get_user_usage() didn't include cost fields in its return dict
     2. get_policy() didn't include monthly_cost_limit/daily_cost_limit
     3. The lookup key was 'cost_usd' but DDB attribute is 'estimated_cost'
@@ -927,7 +927,7 @@ class TestMeteringModeMax:
 
 
 class TestInfrastructureFailureEnforcement:
-    """Regression tests for review F1/F2: swallowed DynamoDB errors defeated fail-closed.
+    """Regression tests: swallowed DynamoDB errors defeated fail-closed.
 
     get_policy() used to catch all exceptions and return None ("no policy =
     unlimited"); get_user_usage() returned all-zeros. A throttled table turned
@@ -1063,7 +1063,7 @@ class TestInfrastructureFailureEnforcement:
         assert usage["estimated_cost"] == 0
 
     def test_default_error_mode_is_fail_closed(self, base_env):
-        """Without ERROR_HANDLING_MODE set, failures must deny (A5 fail-closed default)."""
+        """Without ERROR_HANDLING_MODE set, failures must deny (fail-closed default)."""
         env = {k: v for k, v in base_env.items() if k != "ERROR_HANDLING_MODE"}
         os.environ.pop("ERROR_HANDLING_MODE", None)
         mod = _load_quota_check(

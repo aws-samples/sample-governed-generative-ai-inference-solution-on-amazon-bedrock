@@ -6,8 +6,8 @@ Status: Proposed · Date: 2026-07-08
 
 Two credential-process implementations coexist: the Go default since June 2026
 (`source/go/cmd/credential-process/`) and the original Python module
-(`source/credential_provider/__main__.py`, ~119KB). Wave 3 lane E-L1 audited
-every consumer to decide the deprecation path.
+(`source/credential_provider/__main__.py`, ~119KB). An audit of every
+consumer decided the deprecation path.
 
 ## Evidence: still shipped, still load-bearing
 
@@ -24,33 +24,29 @@ every consumer to decide the deprecation path.
    `test_mcp_auth_header.py`, `test_quota_warning_parity.py`). Go code cites it
    as the behavioral reference (`source/go/internal/oidc/confidential.go:42`,
    `source/go/internal/config/config.go:85`).
-6. Upstream `origin/beta` committed to it on 2026-07-08 (`5541818`, #762) and
-   2026-06-26 (`7410e92`, #651) — actively maintained, so deletion guarantees
-   merge conflicts on every sync (violates axiom A1, upstream-diffable).
 
 ## Decision
 
 Deprecate in place. No removal, no file moves, no behavior change.
 Docstring deprecation note + ARCHITECTURE.md/CHANGELOG mentions only.
 Feature freeze: new credential-process features land in Go first; the Python
-module receives only security/upstream-synced fixes and parity-test upkeep.
+module receives only security fixes and parity-test upkeep.
 Parity obligation: while both ship, contract suites run against both; breaking
 Go/Python parity is a regression even if the Go side alone is correct.
 
-## Removal conditions (upstream proposal, not a fork action)
+## Removal conditions
 
-`source/credential_provider/` is upstream-owned and upstream-active; removal is
-proposable only as an upstream PR, and only when all of: (1) upstream drops the
-`--legacy` flag and the Go-missing fallback in `package.py`; (2) Go covers every
+Removing `source/credential_provider/` is proposable only when all of: (1) the
+`--legacy` flag and the Go-missing fallback in `package.py` are gone; (2) Go covers every
 auth mode (OIDC secret + certificate, IDC, passthrough) for two consecutive
 releases with no parity divergence; (3) parity tests are re-anchored to golden
 fixtures so the suite survives deletion. Until then the module ships as-is.
 
 ## Alternatives considered
 
-- **Delete now** — rejected: shipped on two paths, upstream-active same day as
-  this audit, ~15 importing test files; violates A1.
-- **Stop packaging, keep source** — rejected: structural change to
-  upstream-owned build paths; the fallback exists for admins without Go.
+- **Delete now** — rejected: shipped on two paths, ~15 importing test files,
+  and admins without Go would lose their build.
+- **Stop packaging, keep source** — rejected: structural change to the build
+  paths; the fallback exists for admins without Go.
 - **Runtime stderr deprecation warning** — rejected: SDKs surface
   credential_process stderr on failure paths; changes observable behavior.

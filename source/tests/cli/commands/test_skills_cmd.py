@@ -1,7 +1,7 @@
 # ABOUTME: Tests for the `gip skills` command group (publish/list/approve/sync)
 # ABOUTME: Covers _meta validation incl. rejection cases, artifact upload, curator flow, and deploy dispatch
 
-"""Tests for the skills registry CLI (lane E-S1).
+"""Tests for the skills registry CLI.
 
 All AWS interaction is mocked: S3/STS/Lambda via boto3.client patching, the
 Agent Registry via a mocked AgentRegistryClient (the single isolation module
@@ -821,7 +821,7 @@ class TestSync:
             code, output = _run(SkillsSyncCommand(), "", _profile())
 
         assert code == 0
-        # R13 per-harness matrix: ~/.claude/skills (Claude Code + OpenCode reads
+        # Per-harness matrix: ~/.claude/skills (Claude Code + OpenCode reads
         # it natively) and ~/.codex/skills (Codex CLI user dir)
         for harness_dir in (".claude", ".codex"):
             root = fake_home / harness_dir / "skills" / "code-review"

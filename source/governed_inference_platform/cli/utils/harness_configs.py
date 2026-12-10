@@ -31,7 +31,7 @@ CREDENTIAL_PROCESS_PLACEHOLDER = "__CREDENTIAL_PROCESS_PATH__"
 
 @dataclass(frozen=True)
 class McpProxyConfig:
-    """Gateway MCP wiring for harnesses that need the stdio shim (R10 §4.2).
+    """Gateway MCP wiring for harnesses that need the stdio shim.
 
     ``credential_process_path`` is usually ``CREDENTIAL_PROCESS_PLACEHOLDER``
     so the installer can substitute the per-OS absolute binary path; an

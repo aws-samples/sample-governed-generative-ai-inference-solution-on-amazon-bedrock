@@ -428,7 +428,7 @@ def get_policy(policy_type: str, identifier: str) -> dict | None:
     configured"). Infrastructure failures (throttling, IAM, endpoint errors)
     propagate to the top-level handler so ERROR_HANDLING_MODE decides —
     swallowing them here would convert a DynamoDB outage into "no policy =
-    unlimited access", defeating fail-closed enforcement (review F1).
+    unlimited access", defeating fail-closed enforcement.
     """
     pk = f"POLICY#{policy_type}#{identifier}"
 
@@ -528,8 +528,7 @@ def get_user_usage(email: str) -> dict:
     (genuinely no usage yet). Infrastructure failures propagate to the
     top-level handler so ERROR_HANDLING_MODE decides — swallowing them here
     would read an over-quota user as zero usage during a DynamoDB outage or
-    throttling event, exactly when heavy usage makes throttling most likely
-    (review F2).
+    throttling event, exactly when heavy usage makes throttling most likely.
     """
     now = datetime.now(timezone.utc)
     month_prefix = now.strftime("%Y-%m")

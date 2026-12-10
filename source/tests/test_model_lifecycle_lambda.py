@@ -3,8 +3,7 @@
 
 """Tests for the model-lifecycle check Lambda (model-lifecycle stack).
 
-The date ladder mirrors R14 §2.3 and uses the live-verified examples from
-R14 §1.1 (us-east-1, 2026-07-08): sonnet-4 enters provider-set premium
+The date ladder uses live-verified examples (us-east-1, 2026-07-08): sonnet-4 enters provider-set premium
 pricing on 2026-07-14; opus-4-1 entered Legacy on 2026-07-08.
 """
 
@@ -126,7 +125,7 @@ class TestBaseModelId:
 
 
 class TestDateLadder:
-    """Pure evaluation of evaluate_tracked_model against R14's live-verified dates."""
+    """Pure evaluation of evaluate_tracked_model against live-verified dates."""
 
     def test_active_model_no_alerts(self, mod):
         assert mod.evaluate_tracked_model("us.anthropic.claude-fable-5", {"status": "ACTIVE"}, NOW) == []
@@ -169,7 +168,7 @@ class TestDateLadder:
         assert "inference requests will fail" in alerts[0][2]
 
     def test_missing_premium_date_tolerated(self, mod):
-        """publicExtendedAccessTime is optional on LEGACY models (R14 §1.1)."""
+        """publicExtendedAccessTime is optional on LEGACY models."""
         lifecycle = {"status": "LEGACY", "legacyTime": "2026-01-30T00:00:00Z", "endOfLifeTime": "2026-07-30T00:00:00Z"}
         alerts = mod.evaluate_tracked_model("m", lifecycle, NOW)
         keys = [k for k, _s, _m in alerts]
@@ -266,7 +265,7 @@ class TestHandler:
 
 class TestFetchLiveLifecycles:
     def test_all_regions_failing_raises_for_a5_alarm(self, mod, monkeypatch):
-        """Total failure must raise → Lambda Errors metric → alarm (fail-visible, A5)."""
+        """Total failure must raise → Lambda Errors metric → alarm (fail-visible)."""
 
         def broken_client(*args, **kwargs):
             raise RuntimeError("endpoint down")

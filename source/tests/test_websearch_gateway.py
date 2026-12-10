@@ -1,7 +1,7 @@
 # ABOUTME: Tests for the web search gateway wiring (config + deploy)
 # ABOUTME: Covers Profile backward-compat, provider/region guards, and CFN param derivation
 
-"""Unit tests for the AgentCore web search gateway deploy wiring (PR 2)."""
+"""Unit tests for the AgentCore web search gateway deploy wiring."""
 
 from pathlib import Path
 from unittest.mock import Mock
@@ -221,7 +221,7 @@ def test_params_include_domain_denylist_when_set():
     assert "DomainExcludeList=a.com,b.com" in params
 
 
-# --- Entitlement param derivation (REVIEW #5) ---
+# --- Entitlement param derivation (HARDENING_REVIEW.md finding #5) ---
 
 
 def test_params_omit_entitlement_by_default():
@@ -271,7 +271,7 @@ def test_profile_entitlement_fields_default_and_roundtrip():
     assert restored.websearch_policy_mode == "ENFORCE"
 
 
-# --- Template contract: Cedar entitlement resources (REVIEW #5) ---
+# --- Template contract: Cedar entitlement resources (HARDENING_REVIEW.md finding #5) ---
 
 
 def _gateway_template() -> dict:

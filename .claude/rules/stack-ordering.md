@@ -25,8 +25,6 @@ except StackNotFoundError:
 vpc_id = get_stack_output('networking-stack', 'VpcId')  # May not exist
 ```
 
-## Related Issues
-#116, #214, #383, #417
 ## ECS Force Redeploy
 
 CloudFormation updates to `TaskDefinition` (e.g., OTEL collector config changes)

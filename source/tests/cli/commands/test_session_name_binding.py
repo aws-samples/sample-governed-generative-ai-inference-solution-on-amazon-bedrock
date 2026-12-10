@@ -1,7 +1,7 @@
 # ABOUTME: Round-trip tests for the opt-in SessionNameBinding parameter (ADR-0015)
 # ABOUTME: Covers Profile defaults, deploy/package pass-through contracts, and answers-file validation
 
-"""Session-name binding plumbing tests (REVIEW.md finding #2 / R7).
+"""Session-name binding plumbing tests (HARDENING_REVIEW.md finding #2).
 
 The auth templates' SessionNameBinding parameter must flow: init (wizard or
 answers file) -> Profile.session_name_binding -> deploy (stack parameter) ->

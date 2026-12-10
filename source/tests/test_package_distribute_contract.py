@@ -8,7 +8,7 @@ by distribute.py's platform_files allowlist. Without this contract, a naming mis
 causes distribute to silently ship a config-only zip (no binaries, no warning), and
 install.sh fails on the target machine.
 
-Motivation: Issue #682 Bug 4 — `--target-platform linux` produced `credential-process-linux`
+Motivation: `--target-platform linux` once produced `credential-process-linux`
 which distribute silently dropped (only recognized `credential-process-linux-x64`).
 The failure was invisible at build time and only surfaced at install time.
 
@@ -95,7 +95,7 @@ class TestPackageDistributeContract:
         """Every platform in _GO_PLATFORM_MAP must produce a binary that
         distribute.py will include in its zip (not silently drop).
 
-        This is the core contract that prevents Bug 4 from #682.
+        This is the core contract that prevents the dropped-binary bug described in the module docstring.
 
         Generic tokens ('linux', 'macos') are acceptable in _GO_PLATFORM_MAP
         for backward compat, but they MUST be normalized to arch-specific

@@ -10,8 +10,9 @@ isolation decision remains accepted.
 
 ADR-0019 placed the collector, quota ledger, and analytics in a shared-services
 hub. That couples cell availability and enforcement, moves identifiable telemetry
-outside its residency boundary, and conflicts with Wave 4 Axiom A12. Wave 4B
-multi-account building blocks are pending and have not been deployed or validated.
+outside its residency boundary, and conflicts with the principle that each
+inference cell owns its enforcement state. The multi-account building blocks
+are pending and have not been deployed or validated.
 
 ## Decision
 
@@ -26,7 +27,7 @@ Reporting accounts may receive only approved aggregates with no email, principal
 ARN, session ID, prompt, response, or unapproved resource identifier. Gateway and
 credential-process budgets remain separate until a reconciler is proven.
 
-This ADR defines placement, not implemented Wave 4B capabilities. Versioned cell
+This ADR defines placement, not the multi-account capabilities still to be built. Versioned cell
 manifests, organization policy, StackSet automation, managed entitlements, regional
 OAM, aggregate export, and a two-account pilot remain separately gated.
 
@@ -46,12 +47,11 @@ OAM, aggregate export, and a two-account pilot remain separately gated.
 
 Cell deployment and packaging repeat per account today. Central dashboards and
 payer reports intentionally have no per-user drill-down. Changing that boundary
-requires an ADR that supersedes A12. A cell can continue enforcing quota when
+requires an ADR that supersedes this one. A cell can continue enforcing quota when
 another cell or central reporting is unavailable. Any future cross-account
 exporter must fail closed on schema or classification violations and may contain
 approved aggregates only.
 
 ## Evidence
 
-the internal project operating axioms; an internal delivery record;
-the internal delivery ledger; `assets/docs/MULTI_ACCOUNT.md`.
+`assets/docs/MULTI_ACCOUNT.md`.

@@ -1706,7 +1706,7 @@ class MultiProviderAuth:
 
             # Persist the monitoring token only. Deliberately NO AWS credential
             # exchange here: this entrypoint serves OTEL attribution, and
-            # minting credentials on it would bypass quota enforcement (#761) —
+            # minting credentials on it would bypass quota enforcement —
             # every credential-minting path must enforce quota first. A blocked
             # user still gets a monitoring token so their telemetry stays
             # attributed.
@@ -2469,7 +2469,7 @@ class MultiProviderAuth:
                 # Try silent refresh using cached id_token before opening browser.
                 # Quota is enforced BEFORE the STS exchange, using the id_token
                 # already in hand, so an over-quota user never mints or caches
-                # fresh credentials on this path (#761).
+                # fresh credentials on this path.
                 id_token, token_claims = self._get_cached_token_for_silent_refresh()
                 if id_token:
                     if self._should_check_quota():

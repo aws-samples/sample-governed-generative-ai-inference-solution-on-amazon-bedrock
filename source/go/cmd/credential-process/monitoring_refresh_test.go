@@ -12,7 +12,7 @@ import (
 // the bug where --get-monitoring-token would open a browser tab on every
 // expired-token call instead of using the cached refresh_token.
 //
-// PR #447 added refresh_token-based silent renewal but only wired it into
+// When refresh_token-based silent renewal was added, it was wired only into
 // the main run() flow. The --get-monitoring-token path (called by
 // otel-helper for every OTEL export cycle) skipped tryRefreshToken() and
 // went straight to authenticate(), opening a browser whenever the cached

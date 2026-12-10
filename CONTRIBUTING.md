@@ -46,7 +46,7 @@ GitHub provides additional document on [forking a repository](https://help.githu
 Deployment never requires GitHub: the documented path is
 `git clone` (or a tarball / internal mirror) → `poetry install` → `gip init` →
 `gip deploy` → `gip package`, all from an admin workstation. The GitHub Actions
-workflows in this repository are fork/maintainer CI only.
+workflows in this repository check changes to it; deployment does not use them.
 
 If you fork this repository to customize templates and want pre-merge validation
 in GitLab, CodeCatalyst, Bitbucket, or any other CI system, the checks are plain
@@ -70,8 +70,8 @@ pip install ruff && ruff check . && ruff format --check .
 ```
 
 Expected pass criteria: all four commands exit zero. Note that full parity with
-upstream CI also requires running the Python tests on a **Windows** runner
-(Windows failures are blocking upstream); if your CI has no Windows runners, the
+this repository's CI also requires running the Python tests on a **Windows**
+runner (Windows failures block a merge here); if your CI has no Windows runners, the
 repository's `codebuild-windows` setup runs them on AWS CodeBuild instead.
 
 ### Smoke-testing a package in a clean Linux container

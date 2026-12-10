@@ -1,15 +1,15 @@
 # 0034 — Keep quota checks single-attempt and fail-closed
 
-Status: Accepted · 2026-08-12 · Wave 9
+Status: Accepted · 2026-08-12
 
 ## Context
 
 Credential issuance and periodic re-checks call the quota API once with a
 bounded timeout. A transient failure therefore denies new credentials in the
-default fail-closed mode. Wave 5 tested bounded retries: Go improved, but the
+default fail-closed mode. An experiment tested bounded retries: Go improved, but the
 legacy Python Requests transport could not guarantee an absolute deadline
 without leaking blocked worker threads and sockets. Two implementations failed
-review and EXP-QUOTA-RETRY was discarded.
+review and the experiment was discarded.
 
 ## Decision
 
@@ -38,5 +38,5 @@ Operators receive alarms and can invoke the documented break-glass mode. Reopen
 retry work only with a cancellable Python transport and tests proving deadline,
 worker, and socket cleanup for slow-drip responses.
 
-Evidence: discarded retry experiment results (internal, not published),
+Evidence: the discarded retry experiment summarised under Context,
 `source/go/internal/quota/quota.go`, and `assets/docs/FAILURE_POSTURE.md`.

@@ -1,4 +1,4 @@
-> **Part of**: [Guidance for Claude Code with Amazon Bedrock](https://github.com/aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock)
+> **Part of**: [Governed generative AI inference solution on Amazon Bedrock](https://github.com/aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock)
 > **Purpose**: This subdirectory contains example Claude Code plugins - completely independent of the authentication setup
 
 # Claude Code Plugins Marketplace
@@ -9,7 +9,7 @@ Example agents, hooks, and workflows for Claude Code - a comprehensive plugin ma
 
 ```bash
 # Add the marketplace
-/plugin marketplace add aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock
+/plugin marketplace add aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock
 
 # Install your first plugin (EPCC workflow recommended)
 /plugin install epcc-workflow@aws-claude-code-plugins
@@ -210,7 +210,7 @@ Tools for analyzing legacy systems, evaluating technologies, and assessing techn
 Perfect for teams getting started with Claude Code:
 ```json
 {
-  "requiredMarketplaces": ["aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock"],
+  "requiredMarketplaces": ["aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock"],
   "requiredPlugins": [
     "epcc-workflow",
     "documentation",
@@ -268,7 +268,7 @@ Add to your project's `.claude/settings.json`:
 ```json
 {
   "requiredMarketplaces": [
-    "aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock"
+    "aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock"
   ],
   "requiredPlugins": [
     "epcc-workflow",
@@ -283,11 +283,12 @@ All team members will automatically have access to these plugins.
 ## 📂 Repository Structure
 
 ```
-claude-code-plugins/
-├── .claude-plugin/
-│   └── marketplace.json       # Marketplace manifest
+claude-code-plugins/           # The marketplace manifest is .claude-plugin/marketplace.json at the repository root
 ├── plugins/
-│   ├── epcc-workflow/         # 11 specialized plugins
+│   ├── epcc-workflow/         # The 14 plugins in the marketplace manifest
+│   ├── frontend-design/
+│   ├── requirements/
+│   ├── troubleshooting/
 │   ├── documentation/
 │   ├── architecture/
 │   ├── security/
@@ -297,7 +298,8 @@ claude-code-plugins/
 │   ├── agile-tools/
 │   ├── ux-design/
 │   ├── deployment/
-│   └── code-analysis/
+│   ├── code-analysis/
+│   └── bedrock/, ml-training/, sagemaker/   # Skills, not listed in the manifest
 ├── docs/                      # Comprehensive guides
 └── README.md                  # This file
 ```
@@ -332,11 +334,11 @@ This project is licensed under MIT-0 - see the [LICENSE](LICENSE) file for detai
 - [Claude Code Documentation](https://docs.claude.com/claude-code)
 - [Plugin Reference](https://docs.claude.com/claude-code/plugins-reference)
 - [Marketplace Guide](https://docs.claude.com/claude-code/plugin-marketplaces)
-- [Issue Tracker](https://github.com/aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock/issues)
+- [Issue Tracker](https://github.com/aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock/issues)
 
 ## ⭐ Highlights
 
-- **11 Example Plugins** - Reference implementations for modern development patterns
+- **14 Example Plugins** - Reference implementations for modern development patterns
 - **Advanced Metadata** - Rich discoverability with keywords, tags, and categories
 - **Modular Design** - Install only what you need
 - **Team-Friendly** - Enforce standards with required plugins
@@ -345,4 +347,4 @@ This project is licensed under MIT-0 - see the [LICENSE](LICENSE) file for detai
 
 ---
 
-**Get Started:** `/plugin marketplace add aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock`
+**Get Started:** `/plugin marketplace add aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock`

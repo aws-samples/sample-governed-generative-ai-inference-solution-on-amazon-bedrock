@@ -4,19 +4,22 @@ This folder contains the per-IdP setup guides and, below, the **IdP Requirements
 Contract**: the single-page specification of everything the platform requires
 from an identity provider. If your IdP is not listed, follow the
 [Generic OIDC guide](generic-oidc-setup.md) plus this contract — any
-OIDC-compliant IdP (PingFederate, Keycloak, ForgeRock, JumpCloud, ...) works.
+OIDC-compliant IdP (PingFederate, Keycloak, ForgeRock, JumpCloud, ...) is expected to
+work. The Live-tested column shows which providers have a run recorded in
+[LIVE_VALIDATION.md](../LIVE_VALIDATION.md#status); a provider marked No has no
+entry there, so test sign-in with your own tenant before a pilot.
 
 ## Setup guides
 
-| Identity Provider | Guide |
-|---|---|
-| Okta | [okta-setup.md](okta-setup.md) |
-| Microsoft Entra ID (Azure AD) | [microsoft-entra-id-setup.md](microsoft-entra-id-setup.md) |
-| Auth0 | [auth0-setup.md](auth0-setup.md) |
-| Google | [google-oidc-setup.md](google-oidc-setup.md) |
-| Amazon Cognito User Pool | [cognito-user-pool-setup.md](cognito-user-pool-setup.md) |
-| IAM Identity Center (IDC) | [iam-identity-center-setup.md](iam-identity-center-setup.md) |
-| Any other OIDC IdP | [generic-oidc-setup.md](generic-oidc-setup.md) + this contract |
+| Identity Provider | Guide | Live-tested |
+|---|---|---|
+| Amazon Cognito User Pool (reference provider) | [cognito-user-pool-setup.md](cognito-user-pool-setup.md) | Yes (2026-08-14): LV-10 and LV-11 |
+| Okta | [okta-setup.md](okta-setup.md) | No |
+| Microsoft Entra ID (Azure AD) | [microsoft-entra-id-setup.md](microsoft-entra-id-setup.md) | No |
+| Auth0 | [auth0-setup.md](auth0-setup.md) | No |
+| Google | [google-oidc-setup.md](google-oidc-setup.md) | No |
+| IAM Identity Center (IDC) | [iam-identity-center-setup.md](iam-identity-center-setup.md) | No |
+| Any other OIDC IdP | [generic-oidc-setup.md](generic-oidc-setup.md) + this contract | Partial: the generic OIDC path, with a Cognito user pool as the provider (LV-18) |
 
 ## IdP Requirements Contract
 

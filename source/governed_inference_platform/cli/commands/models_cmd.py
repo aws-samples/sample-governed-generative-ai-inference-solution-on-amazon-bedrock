@@ -1,5 +1,5 @@
 # ABOUTME: `gip models check` — compare the hardcoded model catalog against live Bedrock APIs
-# ABOUTME: Admin-facing drift visibility for REVIEW.md finding #13 (hardcoded catalog)
+# ABOUTME: Admin-facing drift visibility for HARDENING_REVIEW.md finding #13 (hardcoded catalog)
 
 """Models commands — inspect the bundled model catalog and detect drift.
 

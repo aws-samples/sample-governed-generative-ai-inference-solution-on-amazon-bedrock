@@ -40,7 +40,7 @@ from botocore.config import Config
 from botocore.exceptions import ClientError
 from registry_client import RegistryClient, SERVICE_NAME
 
-# Frozen _meta extension namespace (R13 §5). Version bump = new namespace.
+# Frozen _meta extension namespace. Version bump = new namespace.
 META_NAMESPACE = "io.gip.skill/v1"
 
 MARKETPLACE_SCHEMA = "https://anthropic.com/claude-code/marketplace.schema.json"

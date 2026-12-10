@@ -1,5 +1,5 @@
 # ABOUTME: Tests that monitoring stack deploy triggers ECS force-redeploy
-# ABOUTME: Regression test for issue #541 gap 3 (stale collector config)
+# ABOUTME: Regression test: stale collector config
 
 """Tests for ECS force-redeploy after monitoring stack deployment."""
 

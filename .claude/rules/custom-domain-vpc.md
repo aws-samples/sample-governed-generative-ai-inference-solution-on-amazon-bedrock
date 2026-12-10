@@ -34,6 +34,3 @@ if profile.custom_domain:
 else:
     landing_page_url = "https://default-domain.example.com"
 ```
-
-## Related Issues
-#55, #102, #120, #216, #286, #394

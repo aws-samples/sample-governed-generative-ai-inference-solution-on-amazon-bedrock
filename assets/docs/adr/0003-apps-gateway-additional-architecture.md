@@ -5,7 +5,7 @@ Status: Superseded in implementation by [ADR-0035](0035-mirror-upstream-claude-a
 ## Context
 
 The credential-process architecture has governance gaps recorded in
-`REVIEW.md`: model restriction is client-side only (finding #1, `:23-32`),
+`HARDENING_REVIEW.md`: model restriction is client-side only (finding #1, `:23-32`),
 Direct-STS attribution is client-asserted (finding #2, `:33-41`), and quota
 enforcement trusts client telemetry (finding #3, `:42-48`). Anthropic's Claude
 apps gateway solves those server-side — but gives up things enterprises also
@@ -14,7 +14,8 @@ need. Neither architecture dominates the other.
 ## Decision
 
 Ship the gateway as an **additional** deployable stack
-(`deployment/legacy/claude-apps-gateway.yaml`, commit `d6cae33`) and
+(`deployment/legacy/claude-apps-gateway.yaml`, a file from before the first
+public release that this repository does not contain; commit `d6cae33`) and
 document it as a complement with an explicit decision table
 (`assets/docs/APPS_GATEWAY.md:14-38`; `README.md:108`: "The two can coexist in
 one account"). The deciding dimensions (`APPS_GATEWAY.md:18-31`):
@@ -46,7 +47,7 @@ one account"). The deciding dimensions (`APPS_GATEWAY.md:18-31`):
 
 - Two architectures to document and support; migration/coexistence guidance in
   `APPS_GATEWAY.md:33-38`.
-- CLI parity added in lane E: `gip deploy/destroy/status gateway` and
+- CLI parity added: `gip deploy/destroy/status gateway` and
   automatic `forceLogin*` keys in generated managed settings (`a2aa6e7`,
   `APPS_GATEWAY.md:193-197`).
 - The gateway's inline spend caps become the offering for customers who want
@@ -71,4 +72,4 @@ one account"). The deciding dimensions (`APPS_GATEWAY.md:18-31`):
 ## Evidence
 
 - Commits: `d6cae33`, `a2aa6e7`. Files: `assets/docs/APPS_GATEWAY.md:14-38`,
-  `README.md:104-137`, `REVIEW.md:16`, `:23-48`.
+  `README.md:104-137`, `HARDENING_REVIEW.md:16`, `:23-48`.

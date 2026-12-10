@@ -28,7 +28,7 @@ func readFromKeyringWindows(kr keyring.Keyring, profile string) (*federation.AWS
 // readFromKeyringWindowsImpl attempts the current 4-entry split format first.
 // On a clean "no entries present" miss (ErrKeyNotFound for the -keys entry),
 // it falls back to the legacy single-entry {profile}-credentials format that
-// predates upstream commit c894546 (Sep 2025). After a successful legacy read
+// predates the split format (Sep 2025). After a successful legacy read
 // we opportunistically upconvert to the 4-entry format so subsequent reads go
 // through the fast path. Any other error (transport, JSON decode) aborts --
 // we don't want to mask genuine failures as "no cache, re-auth".

@@ -317,7 +317,7 @@ class CloudFormationManager:
         These resources are silently skipped by CloudFormation and won't appear
         in get_failed_resources(). They still exist in the account.
 
-        Co-authored-by: peepeepopapapeepeepo (from PR #330)
+        Co-authored-by: peepeepopapapeepeepo
         """
         try:
             response = self.cf_client.describe_stack_resources(StackName=stack_name)
@@ -345,7 +345,7 @@ class CloudFormationManager:
         Athena workgroups must have named queries removed first.
         Skips resources with DeletionPolicy: Retain (kept intentionally).
 
-        Co-authored-by: peepeepopapapeepeepo (from PR #330)
+        Co-authored-by: peepeepopapapeepeepo
         """
         import logging
 

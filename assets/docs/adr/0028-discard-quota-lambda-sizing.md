@@ -5,10 +5,9 @@ Status: Accepted
 
 ## Context
 
-EXP-QUOTA-SIZING proposed comparing 128 MB x86_64, 256 MB arm64, and
+A sizing experiment proposed comparing 128 MB x86_64, 256 MB arm64, and
 512 MB arm64 using client p99 across 200 requests with at least 20 cold starts.
-Response parity and no more than 10% Lambda duration-cost growth were hard gates
-(an internal research memo).
+Response parity and no more than 10% Lambda duration-cost growth were hard gates.
 
 ## Decision
 
@@ -38,5 +37,5 @@ usage reads with synthetic identity/data.
 
 ## Evidence
 
-an internal attempt record and
-an internal delivery record.
+The live baseline described under Decision: 200 SigV4 `GET /check`
+requests, every response `missing_identity`.

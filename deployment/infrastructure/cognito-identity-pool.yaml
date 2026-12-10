@@ -163,7 +163,7 @@ Resources:
       CognitoIdentityProviders: !If
         - UseCognitoUserPool
         - - ClientId: !Ref CognitoUserPoolClientId
-            # Region derived from the User Pool ID, not AWS::Region (see issue #596).
+            # Region derived from the User Pool ID, not AWS::Region.
             ProviderName: !Sub
               - 'cognito-idp.${PoolRegion}.amazonaws.com/${CognitoUserPoolId}'
               - PoolRegion: !Select [0, !Split ['_', !Ref CognitoUserPoolId]]
@@ -415,7 +415,7 @@ Resources:
       IdentityProviderName: !If
         - UseExternalOIDC
         - !Ref OIDCProviderDomain
-        # Region derived from the User Pool ID, not AWS::Region (see issue #596).
+        # Region derived from the User Pool ID, not AWS::Region.
         - !Sub
           - 'cognito-idp.${PoolRegion}.amazonaws.com/${CognitoUserPoolId}'
           - PoolRegion: !Select [0, !Split ['_', !Ref CognitoUserPoolId]]

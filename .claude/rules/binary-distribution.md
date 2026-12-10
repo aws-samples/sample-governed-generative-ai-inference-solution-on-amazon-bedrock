@@ -19,6 +19,3 @@ Unsigned binaries trigger security warnings and performance issues. Users expect
 - Document security exclusion procedures
 - Avoid heavy imports in performance-critical paths
 - Target <100ms cold start time
-
-## Related Issues
-#27, #145, #223, #237, #395

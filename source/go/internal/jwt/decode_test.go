@@ -100,7 +100,8 @@ func TestGetFloat_WrongType(t *testing.T) {
 }
 
 // IsTokenExpired mirrors the Python otel-helper's is_token_expired (60s buffer,
-// fail-safe). These cases match the Python regression suite for #561 so the Go
+// fail-safe). These cases match the Python regression suite for the token
+// expiry check (test_env_token_expiry.py) so the Go
 // and Python variants treat the same token identically.
 
 func TestIsTokenExpired_Valid(t *testing.T) {

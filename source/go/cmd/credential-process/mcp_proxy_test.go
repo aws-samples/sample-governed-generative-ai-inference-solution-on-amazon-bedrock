@@ -230,7 +230,7 @@ func TestMCPProxy_SSEResponse(t *testing.T) {
 	}
 }
 
-// TestMCPProxy_AuthFailureFailsClosed verifies the R10 contract: when
+// TestMCPProxy_AuthFailureFailsClosed verifies the fail-closed contract: when
 // browserless token acquisition is exhausted, the proxy answers the pending
 // request with a JSON-RPC error and exits non-zero (matches quota-blocked
 // behavior; never hangs, never opens a browser).

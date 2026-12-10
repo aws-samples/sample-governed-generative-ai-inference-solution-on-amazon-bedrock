@@ -53,8 +53,8 @@ SOFTWARE.
 ** Security hooks
    Location: assets/claude-code-plugins/plugins/security/hooks/
    Source: https://github.com/timwukp/claude-code-on-aws-bedrock-best-practices
-   (Apache License, Version 2.0). Contributed to the upstream project by its author,
-   who licensed this copy under MIT-0; see that directory's README (Attribution).
+   (Apache License, Version 2.0). Contributed by its author, who licensed this
+   copy under MIT-0; see that directory's README (Attribution).
 
 --------------------------------------------------------------------------------
 

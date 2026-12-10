@@ -87,7 +87,7 @@ type ProfileConfig struct {
 	// SSO authentication. When false, the credential helper bypasses the OIDC
 	// flow entirely and emits AWS credentials from the ambient credential
 	// chain (IAM Identity Center, env vars, instance profile, etc.). Mirrors
-	// the Python credential_provider behavior added in PR #303.
+	// the Python credential_provider behavior.
 	// Pointer so we can distinguish "missing" (legacy bundles, default true)
 	// from "explicitly false" (passthrough mode).
 	SsoEnabled *bool `json:"sso_enabled,omitempty"`
@@ -306,7 +306,7 @@ func CredentialProcessPath() string {
 
 // IsSsoEnabled reports whether the profile uses SSO/OIDC authentication.
 // Defaults to true when the field is absent, preserving behavior for legacy
-// bundles that predate PR #303.
+// bundles that predate passthrough mode.
 func (p *ProfileConfig) IsSsoEnabled() bool {
 	if p == nil || p.SsoEnabled == nil {
 		return true

@@ -1184,7 +1184,7 @@ Resources:
       # (12 chars) so LambdaInvokePermission can scope SourceArn to this exact
       # target group without referencing this resource (which would be circular,
       # because ELB requires the invoke permission to exist before it registers
-      # the Lambda target). Stays well inside the 32-char limit (issue #86).
+      # the Lambda target). Stays well inside the 32-char limit.
       Name: !Sub
         - 'gip-lp-${StackSuffix}'
         - StackSuffix: !Select [4, !Split ['-', !Select [2, !Split ['/', !Ref 'AWS::StackId']]]]

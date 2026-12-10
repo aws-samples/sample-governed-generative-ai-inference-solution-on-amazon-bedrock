@@ -161,6 +161,18 @@ AWS documents global cross-Region inference (CRIS) as approximately 10% less exp
 
 See [Global cross-Region inference](https://docs.aws.amazon.com/bedrock/latest/userguide/global-cross-region-inference.html) and [Anthropic model pricing](https://docs.anthropic.com/en/docs/about-claude/pricing), accessed July 17, 2026. Exact current geographic Bedrock profile rates remain **unverified**; treat the published totals as global-routing planning estimates, not residency-bound quotes.
 
+## Models without a rate in the sample
+
+This planning model uses Claude rates only. In the deployed sample, the cost figures and USD budgets of the quota monitor and the metering processor come from the rate table in `shared/pricing.py`, which knows the Claude families by the family name in the model ID and the OpenAI models listed in [Quota Monitoring](QUOTA_MONITORING.md#pricing-rates-mtok). A model ID with no rate there, such as an Amazon Nova, Meta Llama or Qwen ID, is priced by the `UnknownModelPolicy` parameter of the quota-monitoring and quota-metering stacks:
+
+| `UnknownModelPolicy` | What the quota and metering cost figures show for that model |
+|---|---|
+| `default_family` (default) | Claude Sonnet rates, as before this setting: too high or too low by the difference from the model's real price |
+| `zero_and_warn` | $0: the usage never counts toward a USD budget, while the AWS bill still includes it |
+| `max_family_and_warn` | The highest short-context rate in the table on each token type (today the Claude Opus 4 / 4.1 rates, $15/$75 per 1M input/output tokens): an over-estimate, for a model priced below those rates, that makes budgets block early |
+
+Under every policy the quota monitor and the metering processor log a warning per model ID (for up to 1,000 distinct IDs per function instance), and the quota-monitoring and quota-metering stacks each alarm on it, so you can see when it applies. The Historical Usage Analytics views in Athena keep their own copy of the rates: they still price these models at Sonnet rates with no warning, and `UnknownModelPolicy` does not apply to them. Before you plan a budget around such a model, add its published rate to `shared/pricing.py` or plan with the policy's numbers above. The parameter, the alarms and how to add a rate are in [Models without a known rate](QUOTA_MONITORING.md#models-without-a-known-rate). For billed cost, use the AWS bill or the CUR data in [Cost Attribution](./COST_ATTRIBUTION.md).
+
 ## Pricing references
 
 All sources were accessed July 16, 2026. Recheck them for the deployment Region and purchase date.

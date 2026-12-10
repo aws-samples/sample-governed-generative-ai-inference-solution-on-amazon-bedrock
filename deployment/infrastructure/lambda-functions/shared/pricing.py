@@ -32,8 +32,9 @@ LEGACY_MODEL_PRICING below joins those dates against the model IDs this
 platform can meter. Selection is date-based: once the extended-access date
 passes, the model's ``extended_family`` rate is used IF a verified rate
 exists (or an admin supplies one via BEDROCK_PRICING_RATES_JSON under that
-family key). Axiom: wrong numbers are worse than no numbers — no rate is
-ever invented.
+family key). Design principle: a wrong number is worse than no number, so
+no rate is ever invented, and metering that cannot price something says so
+in a log line instead of failing silently.
 
 UNPRICED LEGACY MODELS (extended access active or scheduled, provider uplift
 not published anywhere citable as of 2026-07-29 — metered at standard family
@@ -54,9 +55,40 @@ rates with a structured WARNING log instead of a silent under-meter):
 When the provider uplift arrives (AWS Health notification / pricing page),
 add it under the model's override key via BEDROCK_PRICING_RATES_JSON, or
 promote it into DEFAULT_RATES with a source URL + retrieval date.
+
+Model IDs the price table does not know
+---------------------------------------
+resolve_model_family() reaches its last step for a model ID that names no
+family (no "fable", "opus", "haiku" or "sonnet"), is not an OpenAI ID and is
+not an application inference profile ARN: for example an Amazon Nova, Meta
+Llama, Mistral, DeepSeek or Qwen ID, or an empty model ID. The
+UNKNOWN_MODEL_POLICY environment variable (the UnknownModelPolicy parameter of
+the quota-monitoring and quota-metering stacks) chooses its rates:
+  default_family       Claude Sonnet rates (DEFAULT_FAMILY). This is the
+                       default, and the same numbers as before the warning
+                       existed.
+  zero_and_warn        zero on every token type: the usage never counts
+                       toward a USD budget.
+  max_family_and_warn  on each token type, the highest rate of any
+                       short-context family in the effective price table
+                       (UNKNOWN_MAX_FAMILY): for a model priced below those
+                       rates cost is over-counted, so a budget blocks early
+                       rather than late.
+Under each policy the first such call for a model ID in a function instance
+logs one structured WARNING (event "unknown_model_default_family") that is
+also a CloudWatch embedded metric (namespace GIP/Pricing, metric
+UnknownModelPriced, dimension FunctionName), which both stacks alarm on. After
+UNKNOWN_MODEL_WARNING_LIMIT (1,000) distinct such IDs in one function instance,
+one "unknown_model_warning_limit_reached" line (with the same metric) is
+printed and later ones are priced by the policy without a line. A
+policy value that is not one of the three behaves as default_family and logs
+its own warning ("unknown_model_policy_unrecognised"). To price such a model
+at its own rate, add a family to DEFAULT_RATES with a source and a match in
+resolve_model_family() before the last step.
 """
 
 import json
+import math
 import os
 from datetime import datetime, timezone
 
@@ -213,6 +245,60 @@ def openai_long_context_family(family: str, input_side_tokens: int, rates: dict 
 # Default model family when model cannot be resolved
 DEFAULT_FAMILY = "sonnet"
 
+# Pricing of model IDs the table does not know (see the module docstring).
+UNKNOWN_MODEL_EVENT = "unknown_model_default_family"
+UNKNOWN_MODEL_POLICY_DEFAULT = "default_family"
+UNKNOWN_ZERO_FAMILY = "unknown-model-zero"
+UNKNOWN_MAX_FAMILY = "unknown-model-max"
+UNKNOWN_MODEL_POLICIES = {
+    "default_family": DEFAULT_FAMILY,
+    "zero_and_warn": UNKNOWN_ZERO_FAMILY,
+    "max_family_and_warn": UNKNOWN_MAX_FAMILY,
+}
+UNKNOWN_MODEL_DETAIL = {
+    "default_family": "metered at Claude Sonnet rates",
+    "zero_and_warn": "metered at zero, so this usage does not count toward USD budgets",
+    "max_family_and_warn": (
+        "metered at the highest short-context rate per token type in the price table, "
+        "which over-counts a model priced below those rates"
+    ),
+}
+UNKNOWN_MODEL_METRIC_NAMESPACE = "GIP/Pricing"
+UNKNOWN_MODEL_METRIC = "UnknownModelPriced"
+# A model ID comes from an invocation log record or from client telemetry: it is
+# logged as a JSON value cut to this many characters.
+LOGGED_VALUE_MAX_CHARS = 256
+RATE_KEYS = ("input", "output", "cache_read", "cache_write")
+
+
+def _highest_rates(rates):
+    """Per token type, the highest finite rate of any short-context family in ``rates``.
+
+    "-long" families (OpenAI requests above 272K input tokens) and the two
+    unknown-model families are left out; a value that is not a number is not a rate.
+    """
+    highest = dict.fromkeys(RATE_KEYS, 0.0)
+    for family, family_rates in rates.items():
+        if family in (UNKNOWN_ZERO_FAMILY, UNKNOWN_MAX_FAMILY) or family.endswith("-long"):
+            continue
+        if not isinstance(family_rates, dict):
+            continue
+        for key in RATE_KEYS:
+            value = family_rates.get(key)
+            if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
+                highest[key] = max(highest[key], float(value))
+    return highest
+
+
+def _add_unknown_model_families(rates):
+    """Set the zero and highest-rate families; derived from the table, never overridden."""
+    rates[UNKNOWN_ZERO_FAMILY] = dict.fromkeys(RATE_KEYS, 0.0)
+    rates[UNKNOWN_MAX_FAMILY] = _highest_rates(rates)
+    return rates
+
+
+_add_unknown_model_families(DEFAULT_RATES)
+
 # Per-model lifecycle pricing schedule. ``match`` is a substring of the
 # lowercased model ID (matched before the generic family fallthrough — the
 # date stamps in base model IDs keep e.g. "claude-sonnet-4-2025" from
@@ -222,7 +308,7 @@ DEFAULT_FAMILY = "sonnet"
 # key used once ``extended_access_date`` passes — selected only if the key
 # exists in the effective rates (DEFAULT_RATES or env override); otherwise
 # the model is metered at ``standard_family`` and a structured WARNING is
-# logged (A5: metering degrades visibly, never silently).
+# logged (metering degrades visibly, never silently).
 LEGACY_MODEL_PRICING = (
     {
         "match": "claude-3-5-sonnet-20240620",
@@ -302,21 +388,121 @@ LEGACY_MODEL_PRICING = (
 # One structured warning per (event, model_id) per Lambda container — the
 # metering path resolves families per record and must not flood CloudWatch.
 _WARNED_KEYS = set()
+# Unknown model IDs already warned about in this container, keyed on the ID cut to
+# LOGGED_VALUE_MAX_CHARS. In the quota monitor the ID is a client telemetry label, so
+# the set stops growing at UNKNOWN_MODEL_WARNING_LIMIT distinct IDs; past it, one
+# limit line is printed and later unknown IDs are priced by the policy without a line.
+_UNKNOWN_MODEL_IDS = set()
+UNKNOWN_MODEL_WARNING_LIMIT = 1000
+UNKNOWN_MODEL_LIMIT_EVENT = "unknown_model_warning_limit_reached"
 
 
 def reset_pricing_warnings():
     """Clear warn-once state so tests and long-lived diagnostics are isolated."""
     _WARNED_KEYS.clear()
+    _UNKNOWN_MODEL_IDS.clear()
 
 
-def _warn_once(event, model_id, detail):
-    key = (event, model_id)
+def _emit_once(key, payload):
+    """Print ``payload`` as one JSON line the first time ``key`` is seen in this container."""
     if key in _WARNED_KEYS:
         return
     _WARNED_KEYS.add(key)
+    print(json.dumps(payload, sort_keys=True))
+
+
+def _warn_once(event, model_id, detail):
     payload = {"level": "WARNING", "event": event, "model_id": model_id}
     payload.update(detail)
+    _emit_once((event, model_id), payload)
+
+
+def _unknown_model_policy():
+    """The UNKNOWN_MODEL_POLICY in force; an unrecognised value is reported once and treated as the default."""
+    value = os.environ.get("UNKNOWN_MODEL_POLICY", "").strip()
+    if not value:
+        return UNKNOWN_MODEL_POLICY_DEFAULT
+    if value in UNKNOWN_MODEL_POLICIES:
+        return value
+    _emit_once(
+        ("unknown_model_policy_unrecognised", value),
+        {
+            "level": "WARNING",
+            "event": "unknown_model_policy_unrecognised",
+            "policy": value[:LOGGED_VALUE_MAX_CHARS],
+            "applied_policy": UNKNOWN_MODEL_POLICY_DEFAULT,
+            "detail": (
+                "UNKNOWN_MODEL_POLICY is not default_family, zero_and_warn or max_family_and_warn; "
+                "model IDs without a rate are metered as default_family"
+            ),
+        },
+    )
+    return UNKNOWN_MODEL_POLICY_DEFAULT
+
+
+def _unknown_model_metric_fields():
+    """Embedded metric format fields: the line that carries them is also a GIP/Pricing datapoint."""
+    function_name = os.environ.get("AWS_LAMBDA_FUNCTION_NAME", "unknown")
+    return {
+        "_aws": {
+            "Timestamp": int(datetime.now(timezone.utc).timestamp() * 1000),
+            "CloudWatchMetrics": [
+                {
+                    "Namespace": UNKNOWN_MODEL_METRIC_NAMESPACE,
+                    "Dimensions": [["FunctionName"]],
+                    "Metrics": [{"Name": UNKNOWN_MODEL_METRIC, "Unit": "Count"}],
+                }
+            ],
+        },
+        "FunctionName": function_name[:LOGGED_VALUE_MAX_CHARS],
+        UNKNOWN_MODEL_METRIC: 1,
+    }
+
+
+def _resolve_unknown_family(model_id):
+    """Family for a model ID that matched nothing in the table, with one warning (and metric) per ID.
+
+    One line per distinct ID for the first UNKNOWN_MODEL_WARNING_LIMIT IDs of a container,
+    then one limit line, then none; the pricing is the policy's in every case.
+    """
+    policy = _unknown_model_policy()
+    family = UNKNOWN_MODEL_POLICIES[policy]
+    logged_id = model_id[:LOGGED_VALUE_MAX_CHARS]
+    if logged_id in _UNKNOWN_MODEL_IDS:
+        return family
+    if len(_UNKNOWN_MODEL_IDS) >= UNKNOWN_MODEL_WARNING_LIMIT:
+        limit_payload = {
+            "level": "WARNING",
+            "event": UNKNOWN_MODEL_LIMIT_EVENT,
+            "limit": UNKNOWN_MODEL_WARNING_LIMIT,
+            "metered_family": family,
+            "policy": policy,
+            "detail": (
+                f"{UNKNOWN_MODEL_WARNING_LIMIT} distinct model IDs without a rate were logged in this function "
+                "instance; further ones are metered by the same policy without a log line."
+            ),
+        }
+        limit_payload.update(_unknown_model_metric_fields())
+        _emit_once((UNKNOWN_MODEL_LIMIT_EVENT,), limit_payload)
+        return family
+    _UNKNOWN_MODEL_IDS.add(logged_id)
+    payload = {
+        "level": "WARNING",
+        "event": UNKNOWN_MODEL_EVENT,
+        "model_id": logged_id,
+        "metered_family": family,
+        "policy": policy,
+        "detail": (
+            f"no rate in the price table matches this model ID; {UNKNOWN_MODEL_DETAIL[policy]}. "
+            "Add the model's rate to shared/pricing.py, or set UNKNOWN_MODEL_POLICY."
+        ),
+    }
+    payload.update(_unknown_model_metric_fields())
+    if len(model_id) > LOGGED_VALUE_MAX_CHARS:
+        payload["model_id_length"] = len(model_id)
+        payload["model_id_truncated"] = True
     print(json.dumps(payload, sort_keys=True))
+    return family
 
 
 def _today(now=None):
@@ -444,7 +630,7 @@ def get_rates() -> dict:
                     merged[family].update(rates)
                 else:
                     merged[family] = rates
-            return merged
+            return _add_unknown_model_families(merged)
         except (json.JSONDecodeError, TypeError, AttributeError):
             pass
     return {k: dict(v) for k, v in DEFAULT_RATES.items()}
@@ -467,6 +653,8 @@ def resolve_model_family(model_id: str, now=None, rates: dict | None = None) -> 
         "us.anthropic.claude-opus-4-1-20250805-v1:0" -> "opus-legacy"
         "us.anthropic.claude-3-5-sonnet-20241022-v2:0" -> "sonnet-3-5-extended"
         "arn:...:application-inference-profile/team" -> "unpriced_aip"
+        "us.amazon.nova-pro-v1:0" -> "sonnet", or the UNKNOWN_MODEL_POLICY
+            family, with one "unknown_model_default_family" warning per ID
 
     Args:
         model_id: Bedrock model / inference-profile ID.
@@ -493,7 +681,7 @@ def resolve_model_family(model_id: str, now=None, rates: dict | None = None) -> 
         return "haiku"
     if "sonnet" in model_lower:
         return "sonnet"
-    return DEFAULT_FAMILY
+    return _resolve_unknown_family(model_id)
 
 
 def calculate_cost(

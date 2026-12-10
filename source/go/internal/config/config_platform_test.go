@@ -7,7 +7,7 @@ import (
 )
 
 // TestCredentialProcessPathWindows verifies that on Windows the credential
-// process binary path includes the .exe extension. This prevents issue #407
+// process binary path includes the .exe extension. This prevents a bug
 // where the binary wasn't found because the extension was missing.
 func TestCredentialProcessPathHasExeOnWindows(t *testing.T) {
 	if runtime.GOOS != "windows" {

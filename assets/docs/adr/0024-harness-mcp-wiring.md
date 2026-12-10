@@ -1,6 +1,6 @@
 # ADR-0024 — Gateway MCP for every harness: native headersHelper where it exists, a Go stdio proxy where it doesn't
 
-Status: Accepted · Wave 3, lane E-H1 · 2026-07-08 · Research: an internal research memo
+Status: Accepted · 2026-07-08
 
 ## Context
 
@@ -8,7 +8,7 @@ The AgentCore gateway exposes platform tools (web search, memory) over
 streamable-HTTP MCP with a `Bearer <id_token>` header, but only Claude
 Desktop/CoWork consumed it (`managedMcpServers` + `headersHelper`,
 `cowork_3p.py`). The id_token expires in ~1 h, so any harness holding a
-static header loses the server mid-session. R10 surveyed the five packaged
+static header loses the server mid-session. A survey of the five packaged
 harnesses: only Claude Code has command-based header refresh
 (`headersHelper`, re-run per connection and on 401/403); OpenCode and Codex
 support only static headers; Pi and Aider have no MCP client at all.
@@ -36,7 +36,7 @@ support only static headers; Pi and Aider have no MCP client at all.
 
 ## Alternatives considered
 
-- **`mcp-remote` npm bridge — REJECTED** (R10 §4.1): headers substituted once
+- **`mcp-remote` npm bridge — REJECTED**: headers substituted once
   at process start (same 1 h expiry), refresh story is browser OAuth, and it
   adds a Node runtime prerequisite to a solution that ships self-contained Go
   binaries.
@@ -59,7 +59,7 @@ support only static headers; Pi and Aider have no MCP client at all.
 
 `1201660` (mcp.json + installers + harness configs, +35 tests), `a700d6b`
 (Go `--mcp-proxy`); matrix and setup in `assets/docs/HARNESSES.md`
-§"Platform tools (MCP)"; verdicts and dated sources in R10 §§1–4.
+§"Platform tools (MCP)", with dated sources.
 
 Live validation on 2026-08-14 covered OpenCode 1.18.18 inference plus the
 web-search MCP proxy, Aider 0.86.2 and Pi 0.73.1 with Sonnet 4.5, and the

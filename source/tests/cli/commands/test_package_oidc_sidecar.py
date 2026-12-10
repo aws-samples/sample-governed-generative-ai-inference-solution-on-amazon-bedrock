@@ -270,22 +270,20 @@ class TestBuildOtelcolTargets:
         assert "-X" in linux_flags
 
     def test_build_otelcol_method_exists(self):
-        """_build_otelcol must be restored on PackageCommand (regression for PR #338 removal)."""
+        """_build_otelcol must be restored on PackageCommand (the Go rewrite removed it)."""
         assert hasattr(PackageCommand, "_build_otelcol")
 
     def test_build_otelcol_called_for_sidecar_profile(self):
         """handle() must invoke _build_otelcol for OIDC sidecar profiles.
 
-        This is the direct regression test for PR #338, which deleted the call site.
+        This is the direct regression test for the Go rewrite, which deleted the call site.
         If _build_otelcol is deleted or its call is removed, this test fails.
         """
         import inspect
 
         src = inspect.getsource(PackageCommand.handle)
         # The call must be present and guarded by monitoring_mode == "sidecar"
-        assert "_build_otelcol" in src, (
-            "_build_otelcol call missing from handle() — was it deleted again? See PR #338 regression."
-        )
+        assert "_build_otelcol" in src, "_build_otelcol call missing from handle() — was it deleted again?"
         assert "sidecar" in src, "sidecar guard missing from handle() — otelcol would be built for all profiles"
 
     def test_build_otelcol_uses_go_platform_map(self):

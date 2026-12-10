@@ -1,8 +1,8 @@
-"""Regression test for issue #351: Azure tenant ID extraction.
+"""Regression test: Azure tenant ID extraction.
 
 The distribution deploy path must extract the tenant GUID from Azure
 provider domain URLs, not pass the full URL as AzureTenantId. The auth
-deploy path was fixed in #53, but the distribution path was missed.
+deploy path was fixed earlier, but the distribution path was missed.
 """
 
 import pytest
@@ -56,7 +56,7 @@ class TestAzureTenantIdExtraction:
         """deploy.py must use _extract_azure_tenant_id for distribution Azure params.
 
         This prevents regression where distribution_idp_domain is passed raw
-        as AzureTenantId (issue #351).
+        as AzureTenantId.
         """
         from pathlib import Path
 
@@ -75,5 +75,5 @@ class TestAzureTenantIdExtraction:
                     f"Line {i + 1}: AzureTenantId parameter passes raw domain directly.\n"
                     f"  Found: {line.strip()}\n"
                     f"  Must use _extract_azure_tenant_id() to extract GUID.\n"
-                    f"  This prevents issue #351 (URL duplication in distribution path)."
+                    f"  This prevents URL duplication in the distribution path."
                 )

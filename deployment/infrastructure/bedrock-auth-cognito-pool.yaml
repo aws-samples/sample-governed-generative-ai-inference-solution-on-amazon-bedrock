@@ -221,7 +221,7 @@ Resources:
     Condition: UseDirectIAM
     Properties:
       # Region is derived from the User Pool ID (format: <region>_<id>), not AWS::Region,
-      # so the pool may live in a different region than this stack. See issue #596.
+      # so the pool may live in a different region than this stack.
       Url: !Sub
         - 'https://cognito-idp.${PoolRegion}.amazonaws.com/${CognitoUserPoolId}'
         - PoolRegion: !Select [0, !Split ['_', !Ref CognitoUserPoolId]]
@@ -468,7 +468,7 @@ Resources:
       AllowClassicFlow: false
       CognitoIdentityProviders:
         - ClientId: !Ref CognitoUserPoolClientId
-          # Region derived from the User Pool ID, not AWS::Region (see issue #596).
+          # Region derived from the User Pool ID, not AWS::Region.
           ProviderName: !Sub
             - 'cognito-idp.${PoolRegion}.amazonaws.com/${CognitoUserPoolId}'
             - PoolRegion: !Select [0, !Split ['_', !Ref CognitoUserPoolId]]
@@ -591,7 +591,7 @@ Resources:
     DeletionPolicy: Delete
     Properties:
       IdentityPoolId: !Ref CognitoIdentityPool
-      # Region derived from the User Pool ID, not AWS::Region (see issue #596).
+      # Region derived from the User Pool ID, not AWS::Region.
       IdentityProviderName: !Sub
         - 'cognito-idp.${PoolRegion}.amazonaws.com/${CognitoUserPoolId}'
         - PoolRegion: !Select [0, !Split ['_', !Ref CognitoUserPoolId]]

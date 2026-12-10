@@ -1,6 +1,6 @@
 # ADR-0018 — Model discovery: codegen-PR as system of record, additive `extra_models` overlay as escape hatch
 
-Status: Accepted · Wave 3, lane E-S2 · 2026-07-09 · Research: an internal research memo
+Status: Accepted · 2026-07-09
 
 ## Context
 
@@ -32,21 +32,21 @@ repo-side visibility.
    (`deployment/infrastructure/model-lifecycle.yaml`, ~$0/mo): daily Lambda joins
    lifecycle dates against a deploy-seeded tracked-models SSM parameter, SNS
    ladder (legacy / premium-30d / EOL-60/30/7d), permissive `aws.health` Bedrock
-   passthrough rule, Errors>0 alarm (A5 fail-visible).
+   passthrough rule, Errors>0 alarm (metering fails visibly, never silently).
 
 ## Alternatives considered
 
 - **Full runtime overlay catalog file — REJECTED.** Forks the single source of
   truth, bypasses the tier/residency/CI test surface, creates a second file
-  format to maintain (violates A1's spirit). The overlay's restricted additive
+  format to maintain. The overlay's restricted additive
   semantics exist precisely to avoid this.
 - **Auto-PR codegen bot — deferred.** An auto-generated entry cannot safely
   self-place into tier chains; human review is the point of the PR path.
 - **`PinnedModelAllowlist` IAM mode — deferred (design recorded).** Today
   `RestrictToAnthropicModels=true` wildcards `anthropic.*`, so new models are
   auto-allowed and legacy premium-priced models stay allowed until EOL. Keeping
-  the wildcard default preserves customer choice (A7) and avoids a stack update
-  per model release. The deferred design (R14 §4): a CommaDelimitedList CFN
+  the wildcard default preserves customer choice and avoids a stack update
+  per model release. The deferred design: a CommaDelimitedList CFN
   parameter (default empty = wildcard) whose entries replace the two wildcard
   resource ARNs with explicit model/profile ARNs, regenerated from
   catalog+overlay entries whose live status is ACTIVE. Trade-offs: every
@@ -56,11 +56,11 @@ repo-side visibility.
 ## Consequences
 
 - New-model latency drops to minutes (overlay) without forking the catalog;
-  the repo catalog stays authoritative and upstream-diffable (data-only diffs).
+  the repo catalog stays authoritative and reviewable (data-only diffs).
 - Overlay models never become silent tier defaults; a stale overlay entry fails
   validation as a duplicate once the catalog catches up, forcing cleanup.
 - Known metering gap recorded, not fixed here: `pricing.py` has no
-  legacy-premium prices → under-metering during extended access (metering lane).
+  legacy-premium prices → under-metering during extended access.
 
 ## Evidence
 

@@ -1,4 +1,4 @@
-"""Regression test for issue #346: ALB JWT aud claim format.
+"""Regression test: ALB JWT aud claim format.
 
 The OTEL collector's ALB listener rule validates JWT tokens. The `aud`
 claim must use `single-string` format because most OIDC providers (Okta,
@@ -28,7 +28,7 @@ class TestAlbJwtAudFormat:
 
         Most OIDC providers return aud as a plain string (the client_id).
         ALB's string-array format expects a JSON array, which causes valid
-        tokens to fail validation. See issue #346.
+        tokens to fail validation.
         """
         # Find the aud claim section and verify its format
         lines = template_content.splitlines()
@@ -42,7 +42,7 @@ class TestAlbJwtAudFormat:
                             f"  Found:    {lines[j].strip()}\n"
                             f"  Expected: Format: single-string\n"
                             f"  Reason:   Most OIDC providers emit aud as a plain string, "
-                            f"not a JSON array. See issue #346."
+                            f"not a JSON array."
                         )
                         return
 
@@ -64,6 +64,5 @@ class TestAlbJwtAudFormat:
                 context = lines[max(0, i - 1) : min(len(lines), i + 4)]
                 for ctx_line in context:
                     assert "string-array" not in ctx_line, (
-                        f"Found 'string-array' near aud claim definition (line {i + 1}). "
-                        f"Must be 'single-string'. See issue #346."
+                        f"Found 'string-array' near aud claim definition (line {i + 1}). Must be 'single-string'."
                     )

@@ -917,7 +917,7 @@ class TestPackageWiringCompleteness:
     """Source-level assertions that handle() calls all required build methods.
 
     These tests use inspect.getsource() to verify call sites exist, catching
-    deletions in code review (like the PR #338 otelcol regression).
+    deletions in code review (like the otelcol call the Go rewrite deleted).
     """
 
     def test_handle_calls_build_go_binaries(self):

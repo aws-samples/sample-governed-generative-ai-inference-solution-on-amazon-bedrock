@@ -92,11 +92,12 @@ This decision applies to the **credential-process/direct IAM path** at credentia
 
 > **Prerequisites**: Monitoring must be enabled and the dashboard stack deployed. See the [CLI Reference](CLI_REFERENCE.md#deploy-deploy-infrastructure) for deployment details.
 
-During `gip init`, quota monitoring is **enabled by default** when monitoring is enabled. You'll be prompted to configure:
-- Monthly token limit per user (default: 225 million tokens)
-- Automatic threshold calculation (80% warning at 180M, 90% critical at 202.5M)
-- Daily token limit with burst buffer (auto-calculated from monthly)
+During `gip init` with OIDC sign-in, quota monitoring is **enabled by default** when monitoring is enabled. You'll be prompted to configure:
+- How to limit usage: a budget in US dollars per user (the default: $50 a month, with an optional daily budget) or a token count
+- With a token count: the monthly token limit per user (default: 225 million tokens), with automatic threshold calculation (80% warning at 180M, 90% critical at 202.5M) and a daily token limit with burst buffer (auto-calculated from monthly)
 - Enforcement modes for daily and monthly limits
+
+With IAM Identity Center sign-in, quota enforcement is off by default and the wizard asks only whether to enable it.
 
 Deploy using `poetry run gip deploy` (deploys all enabled stacks) or `poetry run gip deploy quota` for just the quota stack. The OIDC configuration is automatically passed from your profile settings. For complete deployment instructions, see the [CLI Reference](CLI_REFERENCE.md#deploy-deploy-infrastructure).
 
@@ -161,6 +162,95 @@ When AWS Health announces the premium for an unpriced model, supply it via
 (e.g. `{"sonnet-4-extended": {"input": ..., "output": ...}}`) — the rate then
 applies automatically and the warning stops. Until then, cost estimates for
 those models **understate** actual spend during extended access.
+
+### Models without a known rate
+
+In the quota monitor and the metering processor, a model ID gets its rate from
+the family name inside it: an ID that contains
+`fable`, `opus`, `sonnet` or `haiku` is priced at that family's rate in the
+table above, an OpenAI ID that is in the table uses its OpenAI row, and an
+application inference profile ARN is priced at 0 (it does not name its model). Any other ID has no
+rate in `shared/pricing.py`: for example an Amazon Nova, Meta Llama, Mistral,
+DeepSeek or Qwen ID, or an invocation log record without a model ID. The quota
+monitor (client telemetry) and the server-side metering processor price those
+IDs with the `UnknownModelPolicy` stack parameter:
+
+| `UnknownModelPolicy` | Rate used | Effect on cost figures and USD budgets |
+|---|---|---|
+| `default_family` (default) | Claude Sonnet: $3.00 input, $15.00 output, $0.30 cache read, $3.75 cache write per 1M tokens | The same numbers as before this setting existed. Wrong by the difference between the model's real price and Sonnet's, in either direction. |
+| `zero_and_warn` | $0 on every token type | The model's usage never uses up a USD budget, so a user is never blocked or alerted for it. Token limits still count its tokens. |
+| `max_family_and_warn` | For each token type, the highest rate of any family in the table, short-context rates only. Today that is the Claude Opus 4 / 4.1 rate on all four: $15.00, $75.00, $1.50 and $18.75 per 1M tokens | At or above the real cost of any model priced at or below those rates, so a budget blocks early rather than late. Rate overrides in `BEDROCK_PRICING_RATES_JSON` are included. |
+
+The policy changes nothing for an ID that has a rate, and it does not change
+token counts, so token-based limits behave the same under every policy.
+
+Three other cases are priced without the model's own rate and are outside this
+setting. They keep their earlier handling, and `UnknownModelPolicy`, the
+`UnknownModelPriced` metric and the two alarms do not cover them: they show in
+the function logs only.
+
+- An OpenAI ID that is not in the table is priced at the GPT-6 Astra US Geo
+  rate ($11.00 input and $55.00 output per 1M tokens) and logs one
+  `unpriced_openai_model` warning per ID per function instance.
+- A legacy model past its extended-access date, with no premium configured, is
+  priced at its standard rate and logs `unpriced_extended_access` (see
+  the section above).
+- An application inference profile ARN is priced at 0. The metering processor
+  logs a warning line for it; the quota monitor logs nothing.
+
+Under every policy, the first time a function instance prices such a model ID
+it logs one structured warning line, `"event": "unknown_model_default_family"`,
+with the model ID (cut to 256 characters), the policy and the rate family used.
+A later call with the same ID in the same instance logs nothing, and a new
+instance (after a cold start) logs it again. After 1,000 distinct such IDs in
+one instance, it logs one `unknown_model_warning_limit_reached` line, which
+carries the same metric, and prices later new IDs by the policy without a line. The warning line is also a CloudWatch
+embedded metric, `UnknownModelPriced` in the `GIP/Pricing` namespace with a
+`FunctionName` dimension, and each stack alarms on it for its own function:
+
+- quota-monitoring stack: an alarm on `gip-quota-monitor` that notifies the
+  quota alert topic.
+- quota-metering stack: `<stack name>-unknown-model-priced`, on
+  `gip-metering-processor` in each region, notifying `AlarmTopicArn` when you
+  set one.
+
+The metric counts first sightings per instance, not tokens or requests: the
+alarm returns to OK after a quiet period while the model is still being
+priced, so treat one alarm as "a model without a rate is in use" and find the
+model ID in the function's log group:
+
+```text
+fields @timestamp, model_id, policy, metered_family
+| filter event = "unknown_model_default_family"
+| sort @timestamp desc
+```
+
+To choose a policy, update the stack with the `UnknownModelPolicy` parameter,
+for example in the CloudFormation console (Update stack, use the current
+template, change only this parameter). With `aws cloudformation update-stack`,
+pass `UsePreviousValue=true` for every other parameter, because CloudFormation
+gives a parameter you leave out its template default. Set the same value on
+the quota-monitoring stack and on every quota-metering stack: in `max` metering
+mode the quota check enforces on the higher of the client and server figures,
+so a zero on one side does not lower the other. `gip deploy quota` and
+`gip deploy metering` do not pass this parameter, so each of them sets it back
+to `default_family`: set it again after you run them.
+
+To price a model at its own rate, add a family with its published rates and
+source to `DEFAULT_RATES` in `shared/pricing.py`, add its match to
+`resolve_model_family()` ahead of the last step, and redeploy both stacks.
+`BEDROCK_PRICING_RATES_JSON` cannot do this: it changes the rates of existing
+families, so overriding `sonnet` would also change every Sonnet model.
+
+Two limits. A newer Claude model whose ID names a family is priced at that
+family's rate, with no warning, even if its own price differs. And the
+Historical Usage Analytics views in Athena price with their own copy of the
+rates in `analytics-pipeline.yaml`: they still use Sonnet rates for these
+models, with no warning, and `UnknownModelPolicy` does not apply to them.
+
+The warning, the metric and the alarms are covered by unit and template tests
+only; the query and the parameter update above have no test. None of this has
+been run against a live deployment (not live-tested).
 
 ### Handles opusplan correctly
 
@@ -309,7 +399,7 @@ gip quota usage john.doe@company.com
 # Delete a policy
 gip quota delete group engineering
 
-# Temporarily unblock a user who exceeded quota (Phase 2)
+# Temporarily unblock a user who exceeded quota
 gip quota unblock john.doe@company.com --duration 24h
 ```
 
@@ -637,7 +727,9 @@ If you're upgrading from the basic quota system (single global limit):
 
 **No breaking changes** - this is an enhancement that's opt-in through policy creation.
 
-## Access Blocking (Phase 2)
+<a id="access-blocking-phase-2"></a>
+
+## Access Blocking
 
 When `enforcement_mode` is set to `"block"` for a policy, the system will deny credential issuance when a user exceeds their quota limits.
 
@@ -1302,7 +1394,7 @@ the stack's `AlarmTopicArn` when set (otherwise console/dashboard-visible
 only). If it fires: CUR mantle usage types (`*-mantle-*-tokens-*`) confirm
 ungoverned Mantle spend at account granularity; to identify the caller, enable
 a CloudTrail data-event trail for `AWS::BedrockMantle::Project` (principal-level
-CUR attribution for Mantle is announced but not yet shipped — R12 row 4), then
+CUR attribution for Mantle is announced but not yet shipped), then
 revoke or scope the offending credentials. Org-wide, the SCP backstop in
 [MULTI_ACCOUNT.md](MULTI_ACCOUNT.md) (SCP-2) denies `bedrock-mantle:*`
 preventively.

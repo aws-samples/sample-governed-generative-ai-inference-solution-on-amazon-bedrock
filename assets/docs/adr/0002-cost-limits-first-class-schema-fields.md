@@ -5,12 +5,11 @@ Status: Accepted · Date: 2026-07-07
 ## Context
 
 Cost-based limits (USD budgets, the init wizard's recommended mode) were
-stored upstream as raw DynamoDB attributes written outside the `QuotaPolicy`
-dataclass. That side-attribute design already caused upstream bug #748:
+stored as raw DynamoDB attributes written outside the `QuotaPolicy`
+dataclass. That side-attribute design had already caused one bug:
 enforcement read `cost_usd` (an in-memory variable name) instead of the actual
 DDB attribute `estimated_cost`, and policy reads dropped
-`monthly_cost_limit`/`daily_cost_limit` entirely (`e5e0cca` commit message,
-bugs 1–3). Our review found a second, independent dead path: the quota_check
+`monthly_cost_limit`/`daily_cost_limit` entirely. The hardening review found a second, independent dead path: the quota_check
 env-default branch required a *token* limit to activate, so cost-mode
 deployments without fine-grained DDB policies enforced nothing — **verified
 by** reading the pre-fix condition
@@ -18,7 +17,7 @@ by** reading the pre-fix condition
 line 335: `if not ENABLE_FINEGRAINED_QUOTAS and MONTHLY_TOKEN_LIMIT > 0:`;
 cost mode sets `MONTHLY_TOKEN_LIMIT=0` → condition false → no policy →
 unlimited). Full four-part breakage is documented in `9d38075` and
-`REVIEW.md:15`.
+`HARDENING_REVIEW.md:15`.
 
 ## Decision
 
@@ -31,7 +30,7 @@ env-default path (`quota_check/index.py:339-349`). Commit `9d38075`.
 
 ## Alternatives considered
 
-- **Keep raw side-attributes.** Rejected: attribute-name mismatches (#748) and
+- **Keep raw side-attributes.** Rejected: attribute-name mismatches (the bug above) and
   silent budget loss on export/import are direct consequences of writes that
   bypass the schema (`models.py:1409-1413` comment records this).
 - **Separate cost-policy table.** Rejected: duplicates the
@@ -49,12 +48,12 @@ env-default path (`quota_check/index.py:339-349`). Commit `9d38075`.
   `source/tests/cli/commands/test_init_quota_roundtrip.py`).
 - Regression tests: `source/tests/test_quota_check_cost_env.py`,
   `TestQuotaPolicyCostLimits`.
-- Follow-up closed in lane B: `gip quota set` cost writes now route through
+- Follow-up closed: `gip quota set` cost writes now route through
   `QuotaPolicyManager.update_policy` instead of a raw `UpdateExpression`
-  (`REVIEW.md:71-74` finding #8; `df07bbf`,
+  (`HARDENING_REVIEW.md:71-74` finding #8; `df07bbf`,
   `source/tests/cli/commands/test_quota_set_cost_routing.py`).
 
 ## Evidence
 
-- Commits: `9d38075` (this fork), `e5e0cca` (upstream #748).
-- `REVIEW.md:15`, `quota_check/index.py:339-349`, `models.py:1401-1415`.
+- Commit: `9d38075`.
+- `HARDENING_REVIEW.md:15`, `quota_check/index.py:339-349`, `models.py:1401-1415`.

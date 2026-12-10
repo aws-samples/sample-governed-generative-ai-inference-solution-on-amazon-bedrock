@@ -5,7 +5,7 @@
 
 `_save_configuration` persists `model_lifecycle_enabled` and `extra_models`
 onto the Profile; `_check_existing_deployment` must restore both into the
-wizard's config dict so a re-run preserves them (PRs #436/#619/#624 all fixed
+wizard's config dict so a re-run preserves them (three earlier fixes were for
 fields that were saved but not reloaded).
 """
 

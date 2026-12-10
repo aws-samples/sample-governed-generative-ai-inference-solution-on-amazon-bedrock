@@ -40,6 +40,7 @@ Claude Desktop plugin delivery until a client can fetch an immutable approved ZI
 the full flow passes live Desktop validation.
 
 Evidence: `assets/docs/PLUGINS.md:108-187`,
-`deployment/legacy/lambda-functions/bootstrap_device_code/index.py`,
+`deployment/legacy/lambda-functions/bootstrap_device_code/index.py` (a file
+from before the first public release that this repository does not contain),
 `source/governed_inference_platform/cli/commands/deploy.py`, and the related
 bootstrap tests.

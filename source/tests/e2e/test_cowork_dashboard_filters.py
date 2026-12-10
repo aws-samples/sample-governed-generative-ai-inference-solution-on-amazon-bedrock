@@ -1,5 +1,5 @@
 # ABOUTME: Tests that cowork-dashboard.yaml metric filters match both CoWork schemas
-# ABOUTME: Regression test for issue #541 gap 4 (metric filters don't match real events)
+# ABOUTME: Regression test: metric filters didn't match real events
 
 """Tests for CoWork dashboard metric filter schema coverage."""
 

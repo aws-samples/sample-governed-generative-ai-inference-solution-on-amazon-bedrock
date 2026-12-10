@@ -24,7 +24,7 @@ Any change to either variant requires a parity test:
 - Edge cases: no email, no sub, pipe-delimited sub (`auth0|12345`), >64 char email
 - Verify sanitization produces identical output across variants
 
-*Issues: #204 (session name truncation), #58 (recursion)*
+*Past bugs: session name truncation, recursion.*
 
 ## Provider Detection Parity
 
@@ -33,7 +33,7 @@ When adding a new OIDC provider:
 2. Add to Go's provider detection in `main.go` (`_determine_provider_type` equivalent)
 3. Same hostname patterns and domain matching in both
 
-Example: PR #563 added Google to Go after it was already in Python — this gap should never happen.
+Example: Google support once reached Go only after it was already in Python — this gap should never happen.
 
 ## UX Feature Parity
 
@@ -50,4 +50,4 @@ to either the Python or Go credential-process:
 - If a feature is Python-only or Go-only, add a comment explaining why
   (e.g., platform constraint) and create a tracking issue
 
-*Issue: PR #658 added browser notifications to Go after gap discovered in #657*
+*Past bug: browser notifications reached Go only after the gap was discovered.*

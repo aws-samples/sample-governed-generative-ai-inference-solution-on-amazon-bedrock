@@ -1,7 +1,6 @@
 # 0015 — Opt-in `sts:RoleSessionName` trust-policy binding for Direct STS
 
-Status: Accepted · 2026-07-08 · Wave 3 lane A2 · Fixes REVIEW.md finding #2
-Research: an internal research memo
+Status: Accepted · 2026-07-08 · Fixes HARDENING_REVIEW.md finding #2
 
 ## Context
 
@@ -18,7 +17,7 @@ per current IAM docs: the **Default** OIDC claim mapping exposes `email`
 ## Decision
 
 Add an opt-in `SessionNameBinding` parameter (`none`|`email`|`sub`, default
-`none` — AXIOMS A7) to all six OIDC auth templates. When set, the
+`none`, because a setting that narrows customer choice is opt-in) to all six OIDC auth templates. When set, the
 `DirectIAMRole` trust policy gains
 `StringEquals {"sts:RoleSessionName": "${<provider-host>:email|sub}"}` — an
 IAM policy variable resolved from the IdP-signed, STS-validated JWT. STS then
@@ -50,12 +49,12 @@ fail closed with an actionable error on missing/invalid claims.
   custom JWT claim (`https://aws.amazon.com/source_identity`), i.e.
   per-customer IdP configuration this guidance cannot ship (Google public
   OIDC cannot add it at all). (3) Adds `sts:SetSourceIdentity` trust-policy
-  churn for no CUR benefit. (R7 §3.)
+  churn for no CUR benefit.
 - **Default-on binding — rejected.** Locks out email-less users and old
-  clients on stack update (violates A7 / backwards-compat rule).
+  clients on stack update (breaks the opt-in and backwards-compatibility rules).
 - **Unconditional `aud` pin for okta/azure/auth0/generic — deferred.** Real
   hardening (only google pins `aud` today) but can break IdPs that set
-  `azp` ≠ client ID; ship separately (R7 §6 bonus, risk R4).
+  `azp` ≠ client ID; ship separately.
 
 ## Consequences
 
@@ -70,7 +69,7 @@ fail closed with an actionable error on missing/invalid claims.
   `gip deploy` therefore refuses `metering_mode: max` for Direct STS unless
   binding is `email`; `sub` stays correct for CUR attribution and the per-user
   deny.
-- Auth0 trailing-slash provider URL (R7 risk R5): the condition-key prefix
+- Auth0 trailing-slash provider URL: the condition-key prefix
   assumes the stored IAM provider name is the domain without trailing slash —
   verify against `aws iam list-open-id-connect-providers` on first live
   deploy.

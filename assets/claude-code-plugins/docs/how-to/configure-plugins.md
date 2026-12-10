@@ -15,7 +15,7 @@ Before starting, you should:
 - Know which problems you're trying to solve (documentation, security, testing, etc.)
 
 ## Problem Context
-Claude Code provides powerful base functionality, but specialized development tasks require additional tools. The Claude Code Plugins Marketplace (`aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock`) offers 11 production-ready plugins for systematic development, documentation, security, testing, and more. This guide shows you how to install, configure, and use these plugins effectively.
+Claude Code provides powerful base functionality, but specialized development tasks require additional tools. The Claude Code Plugins Marketplace (`aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock`) offers 14 example plugins for systematic development, documentation, security, testing, and more. This guide shows you how to install, configure, and use these plugins effectively.
 
 ## Solution Overview
 We'll solve this by:
@@ -25,7 +25,7 @@ We'll solve this by:
 4. Using plugin components (agents, commands, hooks)
 5. Troubleshooting common configuration issues
 
-**Why this approach**: The marketplace provides modular, battle-tested plugins that integrate seamlessly with Claude Code, avoiding the need to build custom tooling from scratch.
+**Why this approach**: The marketplace provides modular plugins that integrate seamlessly with Claude Code, avoiding the need to build custom tooling from scratch.
 
 ## Step 1: Add the Marketplace
 
@@ -33,18 +33,18 @@ Connect Claude Code to the plugins marketplace:
 
 ```bash
 # Add the marketplace (one-time setup)
-/plugin marketplace add aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock
+/plugin marketplace add aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock
 
 # Verify marketplace was added
 /plugin marketplace list
 ```
 
-**Expected result**: You should see `aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock` in the marketplace list.
+**Expected result**: You should see `aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock` in the marketplace list.
 
 **Alternative using CLI**:
 ```bash
 # If using Claude Code from terminal
-claude "/plugin marketplace add aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock"
+claude "/plugin marketplace add aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock"
 ```
 
 ## Step 2: Browse Available Plugins
@@ -52,11 +52,11 @@ claude "/plugin marketplace add aws-solutions-library-samples/guidance-for-claud
 Explore plugins interactively to find what you need:
 
 ```bash
-# Interactive browser showing all 11 plugins
+# Interactive browser showing all 14 plugins
 /plugin
 
 # Or browse specific marketplace
-/plugin browse aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock
+/plugin browse aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock
 ```
 
 **What you'll see**:
@@ -65,7 +65,7 @@ Explore plugins interactively to find what you need:
 - Version information
 - Installation commands
 
-**Success criteria**: You can see the list of 11 plugins: epcc-workflow, documentation, architecture, security, testing, performance, tdd-workflow, agile-tools, ux-design, deployment, code-analysis.
+**Success criteria**: You can see the list of 14 plugins: epcc-workflow, frontend-design, requirements, troubleshooting, documentation, architecture, security, testing, performance, tdd-workflow, agile-tools, ux-design, deployment, code-analysis.
 
 ## Step 3: Install Your First Plugin
 
@@ -122,7 +122,7 @@ Create `.claude/settings.json` in your project root:
 ```json
 {
   "requiredMarketplaces": [
-    "aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock"
+    "aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock"
   ],
   "requiredPlugins": [
     "epcc-workflow@aws-claude-code-plugins",
@@ -145,7 +145,7 @@ Create `.claude/settings.json` in your project root:
 ```json
 {
   "requiredMarketplaces": [
-    "aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock"
+    "aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock"
   ],
   "requiredPlugins": [
     "epcc-workflow@aws-claude-code-plugins",
@@ -164,7 +164,7 @@ Create `.claude/settings.json` in your project root:
 ```json
 {
   "requiredMarketplaces": [
-    "aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock"
+    "aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock"
   ],
   "requiredPlugins": [
     "epcc-workflow@aws-claude-code-plugins",
@@ -185,7 +185,7 @@ Create `.claude/settings.json` in your project root:
 ```json
 {
   "requiredMarketplaces": [
-    "aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock"
+    "aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock"
   ],
   "requiredPlugins": [
     "tdd-workflow@aws-claude-code-plugins",
@@ -479,7 +479,7 @@ Confirm your plugin configuration works correctly:
 ```bash
 # Test marketplace access
 /plugin marketplace list
-# Expected: aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock appears
+# Expected: aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock appears
 
 # Test plugin installation
 /plugin list
@@ -508,15 +508,15 @@ git commit -m "test hooks"
 ## Troubleshooting
 
 ### Problem: Marketplace Not Found
-**Symptoms**: `/plugin marketplace list` doesn't show aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock
+**Symptoms**: `/plugin marketplace list` doesn't show aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock
 **Cause**: Marketplace not added or network issue
 **Solution**:
 ```bash
 # Re-add marketplace
-/plugin marketplace add aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock
+/plugin marketplace add aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock
 
 # Check internet connectivity
-curl -I https://github.com/aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock
+curl -I https://github.com/aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock
 
 # Verify marketplace file
 cat ~/.claude/marketplaces.json
@@ -698,7 +698,7 @@ For enterprise-scale deployments with hundreds of developers:
 # .claude/org-defaults.json
 {
   "requiredMarketplaces": [
-    "aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock"
+    "aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock"
   ],
   "requiredPlugins": [
     "security@aws-claude-code-plugins",
@@ -738,7 +738,7 @@ If you need custom functionality not in marketplace:
 # .claude/settings.json
 {
   "requiredMarketplaces": [
-    "aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock"
+    "aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock"
   ],
   "requiredPlugins": [
     "epcc-workflow@aws-claude-code-plugins",
@@ -785,7 +785,7 @@ If you need custom functionality not in marketplace:
 ```json
 {
   "description": "Team standards: EPCC for consistency, security for compliance",
-  "requiredMarketplaces": ["aws-solutions-library-samples/guidance-for-claude-code-with-amazon-bedrock"],
+  "requiredMarketplaces": ["aws-samples/sample-governed-generative-ai-inference-solution-on-amazon-bedrock"],
   "requiredPlugins": [
     "epcc-workflow@aws-claude-code-plugins",
     "security@aws-claude-code-plugins"
