@@ -13,6 +13,7 @@ from .package import PackageCommand
 from .quota import QuotaCommand
 from .status import StatusCommand
 from .test import TestCommand
+from .validate import ValidateCommand
 
 __all__ = [
     "InitCommand",
@@ -20,6 +21,7 @@ __all__ = [
     "DeployCommand",
     "StatusCommand",
     "TestCommand",
+    "ValidateCommand",
     "PackageCommand",
     "BuildsCommand",
     "DestroyCommand",

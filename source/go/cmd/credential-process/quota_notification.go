@@ -189,6 +189,7 @@ type quotaPageData struct {
 	StatusColor     string
 	StatusEmoji     string
 	StatusText      string
+	ShowMonthly     bool
 	MonthlyTokens   string
 	MonthlyLimit    string
 	MonthlyPercent  string
@@ -228,6 +229,7 @@ var quotaPageTmpl = template.Must(template.New("quota-status").Parse(`<!DOCTYPE 
 <div class="container">
     <div class="header"><h1>{{.StatusEmoji}} {{.StatusText}}</h1></div>
     <div class="content">
+        {{if .ShowMonthly}}
         <div class="usage-section">
             <div class="usage-label">
                 <span>Monthly Usage</span>
@@ -236,7 +238,7 @@ var quotaPageTmpl = template.Must(template.New("quota-status").Parse(`<!DOCTYPE 
             <div class="progress-bar">
                 <div class="progress-fill" style="width: {{.MonthlyWidth}}%; background: {{.MonthlyBarColor}};"></div>
             </div>
-        </div>
+        </div>{{end}}
         {{if .ShowDaily}}
 		<div class="usage-section">
 			<div class="usage-label">
@@ -296,11 +298,16 @@ func buildQuotaPageData(usage map[string]interface{}, message string, isBlocked 
 
 	percent := func(v float64) string { return fmt.Sprintf("%.0f", v) }
 
-	data.MonthlyTokens = humanizeNumber(int64(monthlyTokens))
-	data.MonthlyLimit = humanizeNumber(int64(monthlyLimit))
-	data.MonthlyPercent = percent(monthlyPercent)
-	data.MonthlyWidth = percent(clamp(monthlyPercent))
-	data.MonthlyBarColor = barColor(monthlyPercent)
+	// A cost-only policy has no token limit (the quota API reports 0): show no monthly token section
+	// rather than usage against a zero limit. The API message carries the dollar figures.
+	if monthlyLimit > 0 {
+		data.ShowMonthly = true
+		data.MonthlyTokens = humanizeNumber(int64(monthlyTokens))
+		data.MonthlyLimit = humanizeNumber(int64(monthlyLimit))
+		data.MonthlyPercent = percent(monthlyPercent)
+		data.MonthlyWidth = percent(clamp(monthlyPercent))
+		data.MonthlyBarColor = barColor(monthlyPercent)
+	}
 
 	if dailyLimit > 0 {
 		data.ShowDaily = true

@@ -33,6 +33,9 @@ def _profile(**overrides) -> Profile:
         "allowed_bedrock_regions": ["us-east-1", "us-west-2"],
     }
     data.update(overrides)
+    # Without a list these profiles guard every model, which gip now deploys only as a recorded choice
+    # (ADR-0038; test_guardrails_scope.py covers the refusal). A profile with a list records nothing.
+    data.setdefault("guardrails_account_wide", not data.get("guardrails_model_include_list"))
     return Profile.from_dict(data)
 
 
@@ -65,6 +68,7 @@ class TestRegistration:
         assert 'json:"guardrails_content_filter_strength' in content
         assert 'json:"guardrails_safeguard_tier' in content
         assert 'json:"guardrails_model_include_list' in content
+        assert 'json:"guardrails_account_wide' in content  # ADR-0038
         assert 'json:"guardrails_kms_key_arn' in content
 
 
@@ -391,8 +395,14 @@ def test_preflight_rejects_inference_profile_ids_in_the_include_list():
     )
     assert not ok
     assert "us.anthropic.claude-haiku-4-5-20251001-v1:0" in msg and "foundation-model IDs" in msg
-    for good in ("anthropic.claude-haiku-4-5-20251001-v1:0", "anthropic.claude-sonnet-5", "ALL"):
+    for good in ("anthropic.claude-haiku-4-5-20251001-v1:0", "anthropic.claude-sonnet-5"):
         assert guardrails_preflight(_profile(guardrails_model_include_list=[good])) == (True, None), good
+    # ALL is a valid entry, and it guards every model, so it deploys only as a recorded choice (ADR-0038).
+    assert not guardrails_preflight(_profile(guardrails_model_include_list=["ALL"]))[0]
+    assert guardrails_preflight(_profile(guardrails_model_include_list=["ALL"], guardrails_account_wide=True)) == (
+        True,
+        None,
+    )
 
 
 # --- Review fixes: residency, empty Region list, auth-stack grant ---------------------------------

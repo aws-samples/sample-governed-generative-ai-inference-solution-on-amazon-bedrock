@@ -82,6 +82,7 @@ class TestGuardrailsRoundTrip:
             "content_filter_strength": "HIGH",
             "safeguard_tier": "STANDARD",
             "model_include_list": ["anthropic.claude-sonnet-5"],
+            "account_wide": False,
             "kms_key_arn": "arn:aws:kms:us-east-1:123456789012:key/00000000-1111-2222-3333-444444444444",
         }
 

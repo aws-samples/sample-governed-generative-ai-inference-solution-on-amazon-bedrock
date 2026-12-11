@@ -7,6 +7,9 @@ entitlements, data residency, scale).
 This document started as the enterprise hardening review ledger and now records
 which findings have been resolved, which are partially addressed, and which remain
 follow-ups. Commit hashes refer to development history from before the public release.
+File and line citations (`path:line`) give the code as it was when each finding was
+written, from July 2026 on, and have moved since: search for the function, parameter
+or resource the finding names.
 
 ## What the hardening work changed
 
@@ -144,10 +147,12 @@ Last full run: 2026-08-15.
   suite: 3124 passed, 32 skipped, 1 xpassed, followed by focused validation of
   the final installer/config compatibility edits. CI now includes Python 3.13.
 - `source/.venv/bin/ruff check .` and formatter check: clean.
-- `mkdocs build --strict` in the dependency environment defined by
-  `.github/workflows/docs.yml`: clean, with missing files, broken
-  anchors, and unrecognized links escalated to build-failing warnings
-  (`mkdocs.yml` validation block); CI runs the same command.
+- `mkdocs build --strict` with the Material theme and the
+  `git-revision-date-localized` plugin that `mkdocs.yml` configures: clean, with
+  missing files, broken anchors, and unrecognized links escalated to
+  build-failing warnings (`mkdocs.yml` validation block). No GitHub workflow of
+  the public repository runs this build; run it locally after changing the
+  documentation.
 - A fresh Cognito OIDC sandbox deployed all 14 stacks from committed source;
   `gip test` passed 6/6 before and after the full LV matrix. Ubuntu, Windows
   Server 2022, and macOS clients authenticated and completed Claude Code

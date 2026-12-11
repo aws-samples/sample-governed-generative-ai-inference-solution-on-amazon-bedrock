@@ -6,7 +6,10 @@
 import csv
 import json
 import re
+import shlex
+import sys
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from pathlib import Path
 
 import boto3
@@ -15,11 +18,12 @@ from cleo.commands.command import Command
 from cleo.helpers import argument, option
 from rich import box
 from rich.console import Console
+from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 
 from governed_inference_platform.config import Config, Profile
-from governed_inference_platform.models import EnforcementMode, PolicyType, QuotaMode
+from governed_inference_platform.models import EnforcementMode, PolicyType, QuotaMode, QuotaPolicy
 from governed_inference_platform.quota_policies import (
     PolicyAlreadyExistsError,
     QuotaPolicyError,
@@ -111,6 +115,137 @@ def _format_tokens(tokens: int) -> str:
     elif tokens >= 1_000:
         return f"{tokens / 1_000:.1f}K"
     return str(tokens)
+
+
+def _is_interactive() -> bool:
+    """True when a person can answer a prompt; CI jobs and piped input cannot."""
+    return sys.stdin.isatty()
+
+
+# How gip quota prints a limit, in every command: a token amount as "1,000 tokens", a dollar amount as
+# "$50.00 (estimate)". Dollar limits are compared with an estimated cost (token counts times published
+# rates), not with the bill. Token limits are labelled "Monthly limit"/"Daily limit", dollar limits
+# "Monthly budget"/"Daily budget".
+def _tokens_text(tokens) -> str:
+    """A token amount as gip quota prints it, e.g. "1,000 tokens"."""
+    return f"{int(tokens):,} tokens"
+
+
+def _usd_text(amount) -> str:
+    """A dollar amount as gip quota prints it, e.g. "$50.00 (estimate)"."""
+    return f"${float(amount):,.2f} (estimate)"
+
+
+def _amount(value) -> float:
+    """A stored limit as a number; None (not set) counts as 0."""
+    return float(value) if isinstance(value, (int, float, Decimal)) else 0.0
+
+
+def _limit_rows(monthly_tokens, daily_tokens, monthly_usd, daily_usd) -> list[tuple[str, str]]:
+    """Label and value of each limit that is set, monthly first. A policy with no monthly limit says "none"."""
+    rows = []
+    if _amount(monthly_tokens) > 0:
+        rows.append(("Monthly limit", _tokens_text(monthly_tokens)))
+    if _amount(monthly_usd) > 0:
+        rows.append(("Monthly budget", _usd_text(monthly_usd)))
+    if not rows:
+        rows.append(("Monthly limit", "none"))
+    if _amount(daily_tokens) > 0:
+        rows.append(("Daily limit", _tokens_text(daily_tokens)))
+    if _amount(daily_usd) > 0:
+        rows.append(("Daily budget", _usd_text(daily_usd)))
+    return rows
+
+
+def default_policy_limit_rows(
+    limit_type, monthly_tokens, daily_tokens, monthly_usd, daily_usd
+) -> list[tuple[str, str]]:
+    """The limits a profile's quota settings put on the default policy, in the format of _limit_rows.
+
+    For gip deploy and the gip init review. As gip deploy quota creates the default policy: the token limits
+    always, the dollar budgets only when the limit type is "cost".
+    """
+    cost = limit_type == "cost"
+    return _limit_rows(monthly_tokens, daily_tokens, monthly_usd if cost else 0, daily_usd if cost else 0)
+
+
+def _policy_limit_rows(policy) -> list[tuple[str, str]]:
+    """The limits of a policy, in the format of _limit_rows."""
+    return _limit_rows(
+        policy.monthly_token_limit, policy.daily_token_limit, policy.monthly_cost_limit, policy.daily_cost_limit
+    )
+
+
+def _print_policy_limits(console, policy) -> None:
+    """Print one line per limit of a policy that set-user, set-group or set-default wrote."""
+    for label, value in _policy_limit_rows(policy):
+        console.print(f"  {label}: {value}")
+
+
+def _print_token_override_notice(console, manager, policy, profile_name: str | None = None) -> None:
+    """Say so when a token limit set for a user or group replaces a default policy that is a dollar budget.
+
+    An enabled user policy replaces the group and default policies for that user, and a group policy replaces
+    the default for its members, so the default's dollar budget no longer applies to them. The policy as stored
+    decides: an enabled policy with a monthly token limit and no monthly budget of its own (it may have a daily
+    budget, which makes its mode "cost").
+    """
+    if not policy.enabled or _amount(policy.monthly_token_limit) <= 0 or _amount(policy.monthly_cost_limit) > 0:
+        return
+    policy_type, identifier = policy.policy_type, policy.identifier
+    try:
+        default = manager.get_policy(PolicyType.DEFAULT, "default")
+    except QuotaPolicyError:
+        return
+    if not isinstance(default, QuotaPolicy) or not default.enabled or default.quota_mode != QuotaMode.COST:
+        return
+    budget = ", ".join(f"{label.lower()} {value}" for label, value in _policy_limit_rows(default) if "budget" in label)
+    if not budget:
+        return
+    # The revert command runs as printed: on the profile the policy was set on, with names quoted for the shell.
+    target = "user" if policy_type == PolicyType.USER else "group"
+    revert = f"gip quota delete {target} {shlex.quote(identifier)}"
+    if profile_name:
+        revert += f" --profile {shlex.quote(profile_name)}"
+    if policy_type == PolicyType.USER:
+        who, back = f"{identifier} only", "the group or default policies"
+    else:
+        who, back = f"members of group '{identifier}' only", "the default policy"
+    console.print(
+        f"[yellow]Note:[/yellow] {escape(f'the default policy is a dollar budget ({budget}). This token limit')} "
+        f"{escape(f'replaces it for {who}, and other users keep the default. To go back to {back}, run: {revert}')}"
+    )
+
+
+# Each limit's flags: the existing names first, unchanged, then the name that says the unit.
+_LIMIT_FLAGS = {
+    "monthly_tokens": (("monthly-limit",), "monthly-tokens"),
+    "daily_tokens": (("daily-limit",), "daily-tokens"),
+    "monthly_usd": (("budget", "monthly-cost-limit"), "monthly-usd"),
+    "daily_usd": (("daily-budget", "daily-cost-limit"), "daily-usd"),
+}
+
+_MONTHLY_REQUIRED = (
+    "[red]--monthly-tokens (or --monthly-limit) is required for a token limit; "
+    "for a dollar budget, use --monthly-usd (or --budget).[/red]"
+)
+
+
+def _limit_values(command: Command, console) -> dict | None:
+    """Each limit's value from its flags, or None after an error.
+
+    The existing flags keep their order of precedence (--budget before --monthly-cost-limit). A unit-named
+    flag given together with an older flag for the same limit is refused rather than one of them ignored.
+    """
+    values = {}
+    for key, (old_names, new_name) in _LIMIT_FLAGS.items():
+        given = [name for name in old_names if command.option(name)]
+        new_value = command.option(new_name)
+        if new_value and given:
+            console.print(f"[red]--{new_name} is the same as --{given[0]}: give one of them.[/red]")
+            return None
+        values[key] = new_value or (command.option(given[0]) if given else None)
+    return values
 
 
 def _parse_tokens(value: str) -> int:
@@ -209,8 +344,10 @@ def _quota_mode(command: Command) -> QuotaMode:
     cost_options = (
         "budget",
         "monthly-cost-limit",
+        "monthly-usd",
         "daily-budget",
         "daily-cost-limit",
+        "daily-usd",
     )
     return QuotaMode.COST if any(command.option(name) is not None for name in cost_options) else QuotaMode.TOKEN
 
@@ -264,12 +401,43 @@ class QuotaSetCommand(Command):
         option("profile", description="Configuration profile", flag=False, default=None),
         option("group", "g", description="Set policy for a group (identifier is group name)", flag=True),
         option("default", None, description="Set the default policy for all users", flag=True),
-        option("monthly-limit", "m", description="Monthly token limit (e.g., 300M, 1B)", flag=False),
-        option("daily-limit", "d", description="Daily token limit (e.g., 15M)", flag=False),
-        option("monthly-cost-limit", None, description="Monthly cost limit in USD (e.g., 50)", flag=False),
-        option("daily-cost-limit", None, description="Daily cost limit in USD (e.g., 10)", flag=False),
-        option("budget", "b", description="Monthly budget in USD (e.g., 50)", flag=False),
-        option("daily-budget", None, description="Daily budget in USD (e.g., 10)", flag=False),
+        option("monthly-limit", "m", description="Monthly limit in tokens (e.g., 300M, 1B)", flag=False),
+        option("monthly-tokens", None, description="Monthly limit in tokens; same as --monthly-limit", flag=False),
+        option("daily-limit", "d", description="Daily limit in tokens (e.g., 15M)", flag=False),
+        option("daily-tokens", None, description="Daily limit in tokens; same as --daily-limit", flag=False),
+        option(
+            "monthly-cost-limit",
+            None,
+            description="Monthly budget in USD, checked against estimated cost; same as --budget",
+            flag=False,
+        ),
+        option(
+            "daily-cost-limit",
+            None,
+            description="Daily budget in USD, checked against estimated cost; same as --daily-budget",
+            flag=False,
+        ),
+        option(
+            "budget", "b", description="Monthly budget in USD, checked against estimated cost (e.g., 50)", flag=False
+        ),
+        option(
+            "monthly-usd",
+            None,
+            description="Monthly budget in USD, checked against estimated cost; same as --budget",
+            flag=False,
+        ),
+        option(
+            "daily-budget",
+            None,
+            description="Daily budget in USD, checked against estimated cost (e.g., 10)",
+            flag=False,
+        ),
+        option(
+            "daily-usd",
+            None,
+            description="Daily budget in USD, checked against estimated cost; same as --daily-budget",
+            flag=False,
+        ),
         option("enforcement", "e", description="Enforcement mode: 'alert' (default) or 'block'", flag=False),
         option("daily-enforcement", None, description="Daily enforcement mode: 'alert' or 'block'", flag=False),
         option("disabled", None, description="Create policy in disabled state", flag=True),
@@ -290,11 +458,15 @@ class QuotaSetCommand(Command):
         for opt_name in (
             "profile",
             "monthly-limit",
+            "monthly-tokens",
             "daily-limit",
+            "daily-tokens",
             "monthly-cost-limit",
             "daily-cost-limit",
             "budget",
+            "monthly-usd",
             "daily-budget",
+            "daily-usd",
             "enforcement",
             "daily-enforcement",
         ):
@@ -337,12 +509,43 @@ class QuotaSetUserCommand(Command):
 
     options = [
         option("profile", description="Configuration profile", flag=False, default=None),
-        option("monthly-limit", "m", description="Monthly token limit (e.g., 300M, 1B)", flag=False),
-        option("daily-limit", "d", description="Daily token limit (e.g., 15M)", flag=False),
-        option("monthly-cost-limit", None, description="Monthly cost limit in USD (e.g., 50)", flag=False),
-        option("daily-cost-limit", None, description="Daily cost limit in USD (e.g., 10)", flag=False),
-        option("budget", "b", description="Monthly budget in USD (e.g., 50)", flag=False),
-        option("daily-budget", None, description="Daily budget in USD (e.g., 10)", flag=False),
+        option("monthly-limit", "m", description="Monthly limit in tokens (e.g., 300M, 1B)", flag=False),
+        option("monthly-tokens", None, description="Monthly limit in tokens; same as --monthly-limit", flag=False),
+        option("daily-limit", "d", description="Daily limit in tokens (e.g., 15M)", flag=False),
+        option("daily-tokens", None, description="Daily limit in tokens; same as --daily-limit", flag=False),
+        option(
+            "monthly-cost-limit",
+            None,
+            description="Monthly budget in USD, checked against estimated cost; same as --budget",
+            flag=False,
+        ),
+        option(
+            "daily-cost-limit",
+            None,
+            description="Daily budget in USD, checked against estimated cost; same as --daily-budget",
+            flag=False,
+        ),
+        option(
+            "budget", "b", description="Monthly budget in USD, checked against estimated cost (e.g., 50)", flag=False
+        ),
+        option(
+            "monthly-usd",
+            None,
+            description="Monthly budget in USD, checked against estimated cost; same as --budget",
+            flag=False,
+        ),
+        option(
+            "daily-budget",
+            None,
+            description="Daily budget in USD, checked against estimated cost (e.g., 10)",
+            flag=False,
+        ),
+        option(
+            "daily-usd",
+            None,
+            description="Daily budget in USD, checked against estimated cost; same as --daily-budget",
+            flag=False,
+        ),
         option("enforcement", "e", description="Monthly enforcement mode: 'alert' (default) or 'block'", flag=False),
         option("daily-enforcement", description="Daily enforcement mode: 'alert' (default) or 'block'", flag=False),
         option("disabled", description="Create policy in disabled state", flag=True),
@@ -369,19 +572,20 @@ class QuotaSetUserCommand(Command):
             console.print(f"[red]Invalid email format: {email}[/red]")
             return 1
 
-        monthly_limit_str = self.option("monthly-limit")
+        limits = _limit_values(self, console)
+        if limits is None:
+            return 1
+        monthly_limit_str = limits["monthly_tokens"]
         quota_mode = _quota_mode(self)
 
-        # Interactive mode: if no limit flags provided, default to cost budget
-        if not any(
-            [
-                self.option("monthly-limit"),
-                self.option("budget"),
-                self.option("monthly-cost-limit"),
-                self.option("daily-budget"),
-                self.option("daily-cost-limit"),
-            ]
-        ):
+        # Interactive mode: with no limit flag at all (token or dollar, monthly or daily), ask for a dollar budget
+        if not any(limits.values()):
+            if not _is_interactive():
+                console.print(
+                    "[red]Give a limit: --monthly-usd (or --budget) for a dollar budget, "
+                    "or --monthly-tokens (or --monthly-limit) for tokens.[/red]"
+                )
+                return 1
             budget_str = questionary.text("Monthly budget per user (USD):", default="50").ask()
             if budget_str:
                 monthly_cost_limit = float(budget_str)
@@ -390,7 +594,9 @@ class QuotaSetUserCommand(Command):
                 monthly_limit_str = "0"
                 quota_mode = QuotaMode.COST
             else:
-                console.print("[red]--monthly-limit or --budget is required[/red]")
+                console.print(
+                    "[red]--monthly-usd (or --budget) or --monthly-tokens (or --monthly-limit) is required[/red]"
+                )
                 return 1
         else:
             monthly_cost_limit = None
@@ -399,7 +605,7 @@ class QuotaSetUserCommand(Command):
                 monthly_limit_str = "0"
 
         if not monthly_limit_str:
-            console.print("[red]--monthly-limit is required[/red]")
+            console.print(_MONTHLY_REQUIRED)
             return 1
 
         try:
@@ -409,7 +615,7 @@ class QuotaSetUserCommand(Command):
             return 1
 
         daily_limit = None
-        daily_limit_str = self.option("daily-limit")
+        daily_limit_str = limits["daily_tokens"]
         if daily_limit_str:
             try:
                 daily_limit = _parse_tokens(daily_limit_str)
@@ -436,14 +642,14 @@ class QuotaSetUserCommand(Command):
         if not ok:
             return 1
 
-        # Parse cost limits (resolve --budget alias)
+        # Parse cost limits (--budget, --monthly-cost-limit and --monthly-usd are one limit; so are the daily ones)
         if monthly_cost_limit is None:
-            budget_val = self.option("budget") or self.option("monthly-cost-limit")
+            budget_val = limits["monthly_usd"]
             monthly_cost_limit = _parse_cost_limit(budget_val, "budget/monthly-cost-limit", console)
             if monthly_cost_limit is None and budget_val:
                 return 1
         if daily_cost_limit is None:
-            daily_budget_val = self.option("daily-budget") or self.option("daily-cost-limit")
+            daily_budget_val = limits["daily_usd"]
             daily_cost_limit = _parse_cost_limit(daily_budget_val, "daily-budget/daily-cost-limit", console)
             if daily_cost_limit is None and daily_budget_val:
                 return 1
@@ -462,21 +668,16 @@ class QuotaSetUserCommand(Command):
                 **_cost_limit_kwargs(monthly_cost_limit, daily_cost_limit),
             )
             console.print(f"[green]Created user quota policy for {email}[/green]")
-            console.print(f"  Monthly limit: {_format_tokens(policy.monthly_token_limit)}")
-            if policy.daily_token_limit:
-                console.print(f"  Daily limit: {_format_tokens(policy.daily_token_limit)}")
-            if monthly_cost_limit:
-                console.print(f"  Monthly cost limit: ${monthly_cost_limit:.2f}")
-            if daily_cost_limit:
-                console.print(f"  Daily cost limit: ${daily_cost_limit:.2f}")
+            _print_policy_limits(console, policy)
             if not monthly_cost_limit and policy.monthly_token_limit > 0:
                 console.print(
                     "[dim]  ⚠ Token limits include cache reads (~90% of volume, 10% of cost). "
-                    "Consider --budget for cost-based limits.[/dim]"
+                    "Consider --monthly-usd (or --budget) for a dollar budget.[/dim]"
                 )
             console.print(
                 f"  Enforcement: {policy.enforcement_mode.value} (monthly), {policy.daily_enforcement_mode.value} (daily)"
             )
+            _print_token_override_notice(console, manager, policy, self.option("profile"))
             return 0
 
         except PolicyAlreadyExistsError:
@@ -494,16 +695,11 @@ class QuotaSetUserCommand(Command):
                     **_cost_limit_kwargs(monthly_cost_limit, daily_cost_limit),
                 )
                 console.print(f"[yellow]Updated existing user quota policy for {email}[/yellow]")
-                console.print(f"  Monthly limit: {_format_tokens(policy.monthly_token_limit)}")
-                if policy.daily_token_limit:
-                    console.print(f"  Daily limit: {_format_tokens(policy.daily_token_limit)}")
-                if monthly_cost_limit:
-                    console.print(f"  Monthly cost limit: ${monthly_cost_limit:.2f}")
-                if daily_cost_limit:
-                    console.print(f"  Daily cost limit: ${daily_cost_limit:.2f}")
+                _print_policy_limits(console, policy)
                 console.print(
                     f"  Enforcement: {policy.enforcement_mode.value} (monthly), {policy.daily_enforcement_mode.value} (daily)"
                 )
+                _print_token_override_notice(console, manager, policy, self.option("profile"))
                 return 0
             except QuotaPolicyError as e:
                 console.print(f"[red]Failed to update policy: {e}[/red]")
@@ -526,12 +722,43 @@ class QuotaSetGroupCommand(Command):
 
     options = [
         option("profile", description="Configuration profile", flag=False, default=None),
-        option("monthly-limit", "m", description="Monthly token limit (e.g., 300M, 1B)", flag=False),
-        option("daily-limit", "d", description="Daily token limit (e.g., 15M)", flag=False),
-        option("monthly-cost-limit", None, description="Monthly cost limit in USD (e.g., 50)", flag=False),
-        option("daily-cost-limit", None, description="Daily cost limit in USD (e.g., 10)", flag=False),
-        option("budget", "b", description="Monthly budget in USD (e.g., 50)", flag=False),
-        option("daily-budget", None, description="Daily budget in USD (e.g., 10)", flag=False),
+        option("monthly-limit", "m", description="Monthly limit in tokens (e.g., 300M, 1B)", flag=False),
+        option("monthly-tokens", None, description="Monthly limit in tokens; same as --monthly-limit", flag=False),
+        option("daily-limit", "d", description="Daily limit in tokens (e.g., 15M)", flag=False),
+        option("daily-tokens", None, description="Daily limit in tokens; same as --daily-limit", flag=False),
+        option(
+            "monthly-cost-limit",
+            None,
+            description="Monthly budget in USD, checked against estimated cost; same as --budget",
+            flag=False,
+        ),
+        option(
+            "daily-cost-limit",
+            None,
+            description="Daily budget in USD, checked against estimated cost; same as --daily-budget",
+            flag=False,
+        ),
+        option(
+            "budget", "b", description="Monthly budget in USD, checked against estimated cost (e.g., 50)", flag=False
+        ),
+        option(
+            "monthly-usd",
+            None,
+            description="Monthly budget in USD, checked against estimated cost; same as --budget",
+            flag=False,
+        ),
+        option(
+            "daily-budget",
+            None,
+            description="Daily budget in USD, checked against estimated cost (e.g., 10)",
+            flag=False,
+        ),
+        option(
+            "daily-usd",
+            None,
+            description="Daily budget in USD, checked against estimated cost; same as --daily-budget",
+            flag=False,
+        ),
         option("enforcement", "e", description="Monthly enforcement mode: 'alert' (default) or 'block'", flag=False),
         option("daily-enforcement", description="Daily enforcement mode: 'alert' (default) or 'block'", flag=False),
         option("disabled", description="Create policy in disabled state", flag=True),
@@ -552,13 +779,16 @@ class QuotaSetGroupCommand(Command):
             return 1
 
         group = self.argument("group")
-        monthly_limit_str = self.option("monthly-limit")
+        limits = _limit_values(self, console)
+        if limits is None:
+            return 1
+        monthly_limit_str = limits["monthly_tokens"]
         quota_mode = _quota_mode(self)
 
         if not monthly_limit_str and quota_mode == QuotaMode.COST:
             monthly_limit_str = "0"
         elif not monthly_limit_str:
-            console.print("[red]--monthly-limit is required[/red]")
+            console.print(_MONTHLY_REQUIRED)
             return 1
 
         try:
@@ -568,7 +798,7 @@ class QuotaSetGroupCommand(Command):
             return 1
 
         daily_limit = None
-        daily_limit_str = self.option("daily-limit")
+        daily_limit_str = limits["daily_tokens"]
         if daily_limit_str:
             try:
                 daily_limit = _parse_tokens(daily_limit_str)
@@ -595,12 +825,12 @@ class QuotaSetGroupCommand(Command):
         if not ok:
             return 1
 
-        # Parse cost limits (resolve --budget alias)
-        budget_val = self.option("budget") or self.option("monthly-cost-limit")
+        # Parse cost limits (--budget, --monthly-cost-limit and --monthly-usd are one limit; so are the daily ones)
+        budget_val = limits["monthly_usd"]
         monthly_cost_limit = _parse_cost_limit(budget_val, "budget/monthly-cost-limit", console)
         if monthly_cost_limit is None and budget_val:
             return 1
-        daily_budget_val = self.option("daily-budget") or self.option("daily-cost-limit")
+        daily_budget_val = limits["daily_usd"]
         daily_cost_limit = _parse_cost_limit(daily_budget_val, "daily-budget/daily-cost-limit", console)
         if daily_cost_limit is None and daily_budget_val:
             return 1
@@ -619,16 +849,11 @@ class QuotaSetGroupCommand(Command):
                 **_cost_limit_kwargs(monthly_cost_limit, daily_cost_limit),
             )
             console.print(f"[green]Created group quota policy for '{group}'[/green]")
-            console.print(f"  Monthly limit: {_format_tokens(policy.monthly_token_limit)}")
-            if policy.daily_token_limit:
-                console.print(f"  Daily limit: {_format_tokens(policy.daily_token_limit)}")
-            if monthly_cost_limit:
-                console.print(f"  Monthly cost limit: ${monthly_cost_limit:.2f}")
-            if daily_cost_limit:
-                console.print(f"  Daily cost limit: ${daily_cost_limit:.2f}")
+            _print_policy_limits(console, policy)
             console.print(
                 f"  Enforcement: {policy.enforcement_mode.value} (monthly), {policy.daily_enforcement_mode.value} (daily)"
             )
+            _print_token_override_notice(console, manager, policy, self.option("profile"))
             return 0
 
         except PolicyAlreadyExistsError:
@@ -646,16 +871,11 @@ class QuotaSetGroupCommand(Command):
                     **_cost_limit_kwargs(monthly_cost_limit, daily_cost_limit),
                 )
                 console.print(f"[yellow]Updated existing group quota policy for '{group}'[/yellow]")
-                console.print(f"  Monthly limit: {_format_tokens(policy.monthly_token_limit)}")
-                if policy.daily_token_limit:
-                    console.print(f"  Daily limit: {_format_tokens(policy.daily_token_limit)}")
-                if monthly_cost_limit:
-                    console.print(f"  Monthly cost limit: ${monthly_cost_limit:.2f}")
-                if daily_cost_limit:
-                    console.print(f"  Daily cost limit: ${daily_cost_limit:.2f}")
+                _print_policy_limits(console, policy)
                 console.print(
                     f"  Enforcement: {policy.enforcement_mode.value} (monthly), {policy.daily_enforcement_mode.value} (daily)"
                 )
+                _print_token_override_notice(console, manager, policy, self.option("profile"))
                 return 0
             except QuotaPolicyError as e:
                 console.print(f"[red]Failed to update policy: {e}[/red]")
@@ -674,12 +894,43 @@ class QuotaSetDefaultCommand(Command):
 
     options = [
         option("profile", description="Configuration profile", flag=False, default=None),
-        option("monthly-limit", "m", description="Monthly token limit (e.g., 300M, 1B)", flag=False),
-        option("daily-limit", "d", description="Daily token limit (e.g., 15M)", flag=False),
-        option("monthly-cost-limit", None, description="Monthly cost limit in USD (e.g., 50)", flag=False),
-        option("daily-cost-limit", None, description="Daily cost limit in USD (e.g., 10)", flag=False),
-        option("budget", "b", description="Monthly budget in USD (e.g., 50)", flag=False),
-        option("daily-budget", None, description="Daily budget in USD (e.g., 10)", flag=False),
+        option("monthly-limit", "m", description="Monthly limit in tokens (e.g., 300M, 1B)", flag=False),
+        option("monthly-tokens", None, description="Monthly limit in tokens; same as --monthly-limit", flag=False),
+        option("daily-limit", "d", description="Daily limit in tokens (e.g., 15M)", flag=False),
+        option("daily-tokens", None, description="Daily limit in tokens; same as --daily-limit", flag=False),
+        option(
+            "monthly-cost-limit",
+            None,
+            description="Monthly budget in USD, checked against estimated cost; same as --budget",
+            flag=False,
+        ),
+        option(
+            "daily-cost-limit",
+            None,
+            description="Daily budget in USD, checked against estimated cost; same as --daily-budget",
+            flag=False,
+        ),
+        option(
+            "budget", "b", description="Monthly budget in USD, checked against estimated cost (e.g., 50)", flag=False
+        ),
+        option(
+            "monthly-usd",
+            None,
+            description="Monthly budget in USD, checked against estimated cost; same as --budget",
+            flag=False,
+        ),
+        option(
+            "daily-budget",
+            None,
+            description="Daily budget in USD, checked against estimated cost (e.g., 10)",
+            flag=False,
+        ),
+        option(
+            "daily-usd",
+            None,
+            description="Daily budget in USD, checked against estimated cost; same as --daily-budget",
+            flag=False,
+        ),
         option("enforcement", "e", description="Monthly enforcement mode: 'alert' (default) or 'block'", flag=False),
         option("daily-enforcement", description="Daily enforcement mode: 'alert' (default) or 'block'", flag=False),
         option("disabled", description="Create policy in disabled state", flag=True),
@@ -699,13 +950,16 @@ class QuotaSetDefaultCommand(Command):
         if not _finegrained_quotas_enabled(profile, console):
             return 1
 
-        monthly_limit_str = self.option("monthly-limit")
+        limits = _limit_values(self, console)
+        if limits is None:
+            return 1
+        monthly_limit_str = limits["monthly_tokens"]
         quota_mode = _quota_mode(self)
 
         if not monthly_limit_str and quota_mode == QuotaMode.COST:
             monthly_limit_str = "0"
         elif not monthly_limit_str:
-            console.print("[red]--monthly-limit is required[/red]")
+            console.print(_MONTHLY_REQUIRED)
             return 1
 
         try:
@@ -715,7 +969,7 @@ class QuotaSetDefaultCommand(Command):
             return 1
 
         daily_limit = None
-        daily_limit_str = self.option("daily-limit")
+        daily_limit_str = limits["daily_tokens"]
         if daily_limit_str:
             try:
                 daily_limit = _parse_tokens(daily_limit_str)
@@ -742,12 +996,12 @@ class QuotaSetDefaultCommand(Command):
         if not ok:
             return 1
 
-        # Parse cost limits (resolve --budget alias)
-        budget_val = self.option("budget") or self.option("monthly-cost-limit")
+        # Parse cost limits (--budget, --monthly-cost-limit and --monthly-usd are one limit; so are the daily ones)
+        budget_val = limits["monthly_usd"]
         monthly_cost_limit = _parse_cost_limit(budget_val, "budget/monthly-cost-limit", console)
         if monthly_cost_limit is None and budget_val:
             return 1
-        daily_budget_val = self.option("daily-budget") or self.option("daily-cost-limit")
+        daily_budget_val = limits["daily_usd"]
         daily_cost_limit = _parse_cost_limit(daily_budget_val, "daily-budget/daily-cost-limit", console)
         if daily_cost_limit is None and daily_budget_val:
             return 1
@@ -766,13 +1020,7 @@ class QuotaSetDefaultCommand(Command):
                 **_cost_limit_kwargs(monthly_cost_limit, daily_cost_limit),
             )
             console.print("[green]Created default quota policy[/green]")
-            console.print(f"  Monthly limit: {_format_tokens(policy.monthly_token_limit)}")
-            if policy.daily_token_limit:
-                console.print(f"  Daily limit: {_format_tokens(policy.daily_token_limit)}")
-            if monthly_cost_limit:
-                console.print(f"  Monthly cost limit: ${monthly_cost_limit:.2f}")
-            if daily_cost_limit:
-                console.print(f"  Daily cost limit: ${daily_cost_limit:.2f}")
+            _print_policy_limits(console, policy)
             console.print(
                 f"  Enforcement: {policy.enforcement_mode.value} (monthly), {policy.daily_enforcement_mode.value} (daily)"
             )
@@ -793,13 +1041,7 @@ class QuotaSetDefaultCommand(Command):
                     **_cost_limit_kwargs(monthly_cost_limit, daily_cost_limit),
                 )
                 console.print("[yellow]Updated existing default quota policy[/yellow]")
-                console.print(f"  Monthly limit: {_format_tokens(policy.monthly_token_limit)}")
-                if policy.daily_token_limit:
-                    console.print(f"  Daily limit: {_format_tokens(policy.daily_token_limit)}")
-                if monthly_cost_limit:
-                    console.print(f"  Monthly cost limit: ${monthly_cost_limit:.2f}")
-                if daily_cost_limit:
-                    console.print(f"  Daily cost limit: ${daily_cost_limit:.2f}")
+                _print_policy_limits(console, policy)
                 console.print(
                     f"  Enforcement: {policy.enforcement_mode.value} (monthly), {policy.daily_enforcement_mode.value} (daily)"
                 )
@@ -862,20 +1104,22 @@ class QuotaListCommand(Command):
             table = Table(box=box.SIMPLE)
             table.add_column("Type", style="cyan")
             table.add_column("Identifier")
-            table.add_column("Monthly Limit", justify="right")
-            table.add_column("Daily Limit", justify="right")
+            table.add_column("Monthly", justify="right")
+            table.add_column("Daily", justify="right")
             table.add_column("Enforcement")
             table.add_column("Status")
 
             for policy in sorted(policies, key=lambda p: (p.policy_type.value, p.identifier)):
                 status = "[green]Enabled[/green]" if policy.enabled else "[dim]Disabled[/dim]"
-                daily = _format_tokens(policy.daily_token_limit) if policy.daily_token_limit else "-"
+                rows = _policy_limit_rows(policy)
+                monthly = "\n".join(value for label, value in rows if label.startswith("Monthly"))
+                daily = "\n".join(value for label, value in rows if label.startswith("Daily")) or "-"
                 enforcement = "[red]block[/red]" if policy.enforcement_mode.value == "block" else "alert"
 
                 table.add_row(
                     policy.policy_type.value,
                     policy.identifier,
-                    _format_tokens(policy.monthly_token_limit),
+                    monthly,
                     daily,
                     enforcement,
                     status,
@@ -1012,11 +1256,11 @@ class QuotaShowCommand(Command):
             table.add_column("Metric", style="bold")
             table.add_column("Limit", justify="right")
 
-            table.add_row("Monthly Token Limit", _format_tokens(policy.monthly_token_limit))
-            if policy.daily_token_limit:
-                table.add_row("Daily Token Limit", _format_tokens(policy.daily_token_limit))
-            table.add_row("Warning (80%)", _format_tokens(policy.warning_threshold_80))
-            table.add_row("Critical (90%)", _format_tokens(policy.warning_threshold_90))
+            for label, value in _policy_limit_rows(policy):
+                table.add_row(label, value)
+            if _amount(policy.monthly_token_limit) > 0:
+                table.add_row("Warning (80%)", _tokens_text(policy.warning_threshold_80))
+                table.add_row("Critical (90%)", _tokens_text(policy.warning_threshold_90))
 
             console.print(table)
 
@@ -1027,22 +1271,11 @@ class QuotaShowCommand(Command):
                         "\n[bold]Group policies checked:[/bold] access is denied when any one of them would deny"
                     )
                     for group_policy in group_policies:
-                        daily = (
-                            f", daily {_format_tokens(group_policy.daily_token_limit)} tokens"
-                            if group_policy.daily_token_limit
-                            else ""
-                        )
-                        cost = (
-                            f", monthly ${group_policy.monthly_cost_limit:.2f}"
-                            if group_policy.monthly_cost_limit
-                            else ""
-                        )
-                        daily_cost = (
-                            f", daily ${group_policy.daily_cost_limit:.2f}" if group_policy.daily_cost_limit else ""
+                        limits = ", ".join(
+                            f"{label.lower()} {value}" for label, value in _policy_limit_rows(group_policy)
                         )
                         console.print(
-                            f"  group:{group_policy.identifier}: monthly "
-                            f"{_format_tokens(group_policy.monthly_token_limit)} tokens{cost}{daily}{daily_cost} "
+                            f"  group:{group_policy.identifier}: {limits} "
                             f"(monthly {group_policy.enforcement_mode.value}, "
                             f"daily {group_policy.daily_enforcement_mode.value})",
                             markup=False,
@@ -1151,29 +1384,30 @@ class QuotaUsageCommand(Command):
                 cost_pct = (cost_usd / monthly_cost_limit * 100) if monthly_cost_limit > 0 else 0
                 pct_color = "green" if cost_pct < 80 else "yellow" if cost_pct < 90 else "red"
                 table.add_row(
-                    "Budget",
-                    f"${cost_usd:.2f}",
-                    f"${monthly_cost_limit:.2f}",
+                    "Monthly budget",
+                    _usd_text(cost_usd),
+                    _usd_text(monthly_cost_limit),
                     f"[{pct_color}]{cost_pct:.1f}%[/{pct_color}]",
                 )
                 if daily_cost_limit > 0:
                     daily_cost_pct = (daily_cost_usd / daily_cost_limit * 100) if daily_cost_limit > 0 else 0
                     pct_color = "green" if daily_cost_pct < 80 else "yellow" if daily_cost_pct < 90 else "red"
                     table.add_row(
-                        "Daily Budget",
-                        f"${daily_cost_usd:.2f}",
-                        f"${daily_cost_limit:.2f}",
+                        "Daily budget",
+                        _usd_text(daily_cost_usd),
+                        _usd_text(daily_cost_limit),
                         f"[{pct_color}]{daily_cost_pct:.1f}%[/{pct_color}]",
                     )
 
-            # Monthly tokens
+            # Monthly tokens (a cost-only policy has no token limit: say "none" rather than a 0 limit)
             monthly_pct = summary["monthly_token_pct"]
             pct_color = "green" if monthly_pct < 80 else "yellow" if monthly_pct < 90 else "red"
+            has_token_limit = _amount(summary["monthly_token_limit"]) > 0
             table.add_row(
-                "Tokens",
-                _format_tokens(summary["monthly_tokens"]),
-                _format_tokens(summary["monthly_token_limit"]),
-                f"[{pct_color}]{monthly_pct:.1f}%[/{pct_color}]",
+                "Monthly tokens",
+                _tokens_text(summary["monthly_tokens"]),
+                _tokens_text(summary["monthly_token_limit"]) if has_token_limit else "none",
+                f"[{pct_color}]{monthly_pct:.1f}%[/{pct_color}]" if has_token_limit else "—",
             )
 
             # Daily tokens
@@ -1181,18 +1415,18 @@ class QuotaUsageCommand(Command):
                 daily_pct = summary["daily_token_pct"]
                 pct_color = "green" if daily_pct < 80 else "yellow" if daily_pct < 90 else "red"
                 table.add_row(
-                    "Daily Tokens",
-                    _format_tokens(summary["daily_tokens"]),
-                    _format_tokens(summary["daily_token_limit"]),
+                    "Daily tokens",
+                    _tokens_text(summary["daily_tokens"]),
+                    _tokens_text(summary["daily_token_limit"]),
                     f"[{pct_color}]{daily_pct:.1f}%[/{pct_color}]",
                 )
 
             # Cost display for non-primary mode (no budget set but cost data exists)
             if not cost_is_primary and (cost_usd > 0):
                 table.add_row(
-                    "Cost",
-                    f"${cost_usd:.2f}",
-                    "—",
+                    "Monthly cost",
+                    _usd_text(cost_usd),
+                    "none",
                     "—",
                 )
 
@@ -1740,20 +1974,24 @@ class QuotaImportCommand(Command):
             results: Import results dictionary.
             dry_run: Whether this was a dry run.
         """
-        action_prefix = "Would " if dry_run else ""
+        created, updated = ("Would create", "Would update") if dry_run else ("Created", "Updated")
 
         # Show details
         for detail in results["details"]:
+            # The import summary names a policy's monthly token limit only (a cost-only policy's is "0"). It gets
+            # the limit abbreviated and rounded to one decimal ("1.2M" for 1,234,567), so it prints that form with
+            # its unit rather than expanding it into a precise-looking wrong number; gip quota list shows the
+            # exact limit.
+            abbreviated = str(detail.get("monthly_limit", "") or "0")
+            try:
+                monthly = _parse_tokens(abbreviated)
+            except ValueError:
+                monthly = 0
+            limit = f" - monthly limit {abbreviated} tokens" if monthly > 0 else ""
             if detail["action"] == "create":
-                console.print(
-                    f"[green]✓ {action_prefix}Created: {detail['identifier']} "
-                    f"({detail['type']}) - {detail.get('monthly_limit', '')}[/green]"
-                )
+                console.print(f"[green]✓ {created}: {detail['identifier']} ({detail['type']}){limit}[/green]")
             elif detail["action"] == "update":
-                console.print(
-                    f"[yellow]✓ {action_prefix}Updated: {detail['identifier']} "
-                    f"({detail['type']}) - {detail.get('monthly_limit', '')}[/yellow]"
-                )
+                console.print(f"[yellow]✓ {updated}: {detail['identifier']} ({detail['type']}){limit}[/yellow]")
             elif detail["action"] == "skip":
                 console.print(
                     f"[dim]⚠ Skipped: {detail['identifier']} ({detail['type']}) - {detail.get('reason', '')}[/dim]"

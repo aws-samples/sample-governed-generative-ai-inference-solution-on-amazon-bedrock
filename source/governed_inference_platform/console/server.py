@@ -104,7 +104,11 @@ MODULES: list[dict[str, Any]] = [
         "id": "guardrails",
         "label": "Bedrock Guardrails",
         "answers_path": "guardrails.enabled",
-        "description": "Account-level Guardrails enforcement in each configured Bedrock region.",
+        "description": (
+            "Account-level Guardrails enforcement on the models this profile configures, in each configured "
+            "Bedrock region. Every model in the account is a separate choice: make it in gip init, or with "
+            "guardrails.account_wide: true in an answers file."
+        ),
         "requires": [],
         "stacks": ["guardrails"],
         "default": False,

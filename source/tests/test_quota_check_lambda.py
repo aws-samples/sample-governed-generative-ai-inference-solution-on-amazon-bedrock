@@ -856,6 +856,16 @@ class TestMeteringModeMax:
         assert body["allowed"] is False
         assert body["reason"] == "monthly_exceeded"
 
+    def test_max_mode_block_message_names_the_enforced_figure(self, base_env):
+        """The block message, which credential-process prints and gip validate --quota repeats, carries the figure
+        the block is decided on: the server total here, not the client's 100."""
+        mod = self._make_module(base_env, "max")
+        self._patch_item(mod, self._item(mod, server_total_tokens=500))
+
+        body = _parse(mod.lambda_handler(_build_event(), None))
+        assert body["message"].startswith("Monthly quota exceeded: 500 / 400 tokens (125.0%)")
+        assert body["usage"]["monthly_tokens"] == 500
+
     def test_shadow_mode_ignores_server_total(self, base_env):
         """Default shadow mode: same data must keep today's client-only behavior."""
         mod = self._make_module(base_env, "shadow")

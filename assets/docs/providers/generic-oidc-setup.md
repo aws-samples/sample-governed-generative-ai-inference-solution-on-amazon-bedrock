@@ -102,7 +102,7 @@ This applies `deployment/infrastructure/bedrock-auth-generic.yaml`, which provis
 
 ### Upgrading an existing stack
 
-Stacks created by earlier releases always carry a thumbprint list on their IAM OIDC provider, and IAM rejects removing it: updating such a stack with an empty `OidcThumbprintList` fails and rolls back with `Value at 'thumbprintList' failed to satisfy constraint: Member must not be null` (verified live). `gip deploy auth` handles this automatically — before updating it reads the provider's current list (`iam:GetOpenIDConnectProvider`) and passes it back unchanged; nothing is computed. If you deploy the template by hand, read the list with `aws iam get-open-id-connect-provider --open-id-connect-provider-arn <arn>` and pass `OidcThumbprintList=<comma-separated list>` on every update. The same applies to the other `bedrock-auth-*.yaml` templates.
+Stacks created by earlier releases always carry a thumbprint list on their IAM OIDC provider. `gip deploy auth` handles the case in which IAM refuses to remove that list, where an update with an empty `OidcThumbprintList` would fail and roll back with `Value at 'thumbprintList' failed to satisfy constraint: Member must not be null`: before updating it reads the provider's current list (`iam:GetOpenIDConnectProvider`) and passes it back unchanged; nothing is computed. If you deploy the template by hand, read the list with `aws iam get-open-id-connect-provider --open-id-connect-provider-arn <arn>` and pass `OidcThumbprintList=<comma-separated list>` on every update. The same applies to the other `bedrock-auth-*.yaml` templates.
 
 ---
 

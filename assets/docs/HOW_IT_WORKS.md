@@ -59,8 +59,11 @@ credential JSON.
 ### What actually happens
 
 The harness never talks to the IdP or to quota itself. The AWS SDK inside the
-harness calls a small local binary, `credential-process`, whenever it needs
-credentials. (Claude Desktop's default MDM configuration runs the same binary
+harness calls a small local binary, `credential-process`, when it needs
+credentials. On an OIDC sign-in profile with `credential_storage: session`,
+the default, the binary also writes them to `~/.aws/credentials`, and while
+that file holds them the SDK uses them from there instead of calling the
+binary. (Claude Desktop's default MDM configuration runs the same binary
 directly as its `inferenceCredentialHelper` and receives a Bedrock bearer
 token.) That binary runs this sequence:
 
@@ -72,6 +75,7 @@ sequenceDiagram
     participant Q as Quota API (optional)
     participant STS as AWS STS
 
+    Note over SDK,CP: credential_storage session: while ~/.aws/credentials holds<br/>the profile's keys, the SDK uses them and does not call credential-process
     SDK->>CP: need credentials
     CP->>CP: valid cached credentials?
     alt cache valid and re-check not due
@@ -121,7 +125,12 @@ Three details worth understanding:
   `quota_check_interval` minutes (default 30), the *next invocation* of
   credential-process is eligible to re-check. An SDK may keep valid
   credentials in memory and not invoke the helper immediately, so enforcement
-  latency is client-specific and bounded by credential/session expiry.
+  latency is client-specific and bounded by credential/session expiry. With
+  `credential_storage: session` (the default) the helper writes the
+  credentials to `~/.aws/credentials`, which an AWS SDK reads before
+  `credential_process`, so a new session does not invoke the helper while
+  that file holds the profile's credentials
+  ([Periodic Quota Re-Check](QUOTA_MONITORING.md#periodic-quota-re-check)).
 - **Errors fail closed by default.** If the quota API is unreachable, or no
   ID token is available for the check, the default `quota_fail_mode=closed`
   denies issuance rather than guessing (`source/go/internal/quota/quota.go`).
@@ -350,9 +359,12 @@ telemetry and spend model. See [Monitoring](MONITORING.md).
 A Direct-STS user with email binding types a prompt in Claude Code with every
 module enabled:
 
-1. The AWS SDK asks `credential-process` for credentials. Cache is warm and
-   the quota re-check is not due, so cached temporary credentials are
-   returned instantly. *(Door 1 — already passed.)*
+1. The AWS SDK needs credentials. With `credential_storage: keyring`, it asks
+   `credential-process`; the cache is warm and the quota re-check is not due,
+   so cached temporary credentials are returned instantly. With `session`
+   (the default), it uses the credentials the helper last wrote to
+   `~/.aws/credentials` and does not run the helper. *(Door 1 — already
+   passed.)*
 2. The SDK signs `InvokeModel` and sends it straight to Bedrock. IAM checks
    the federated role's policy: Anthropic model, allowed region — permitted.
    *(Door 2.)*

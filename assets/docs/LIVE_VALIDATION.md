@@ -52,6 +52,7 @@ exercise), [QUOTA_MONITORING.md](QUOTA_MONITORING.md),
 | [LV-17](#lv-17-validation-fixture-sweep) | Validation-fixture sweep (terminal) | Orphaned fixtures keep billing and pollute the account | **blocked by EC2 Mac 24-hour floor** | 2026-08-15 |
 | [LV-18](#lv-18-chatgpt-work-and-codex-on-bedrock-runtime) | ChatGPT Work / Codex on bedrock-runtime: governed inference, Mantle deny, metering, budget block | The ChatGPT Work path is unmetered, unblockable, or simply broken | **verified (Codex CLI 0.160.0 and 0.167.0, eu-central-1); desktop app not tested** | 2026-11-08 |
 | [LV-19](#lv-19-claude-apps-gateway-traffic-in-server-side-metering) | Claude Apps Gateway traffic in server-side metering | Gateway usage reaches a different quota row than documented, so `max` mode blocks the wrong user or none | **open, not run** | n/a |
+| [LV-20](#lv-20-the-2026-12-release-as-an-upgrade-validate-quota-units-guardrail-scope) | The 2026-12 release as an upgrade: `gip validate`, quota units and block messages, guardrail scope | `gip validate` prints PASS for a control that does not hold; a budget does not block or its message misleads; an empty include list reaches the account-level guardrail by default | **verified for generic OIDC (Cognito user pool), Direct STS, `SessionNameBinding=email`, eu-central-1; the API accepted a model ID with two dots, which the documented pattern does not allow** | 2026-12-11 |
 
 When an item passes, update its Status to `verified`, fill Last verified, and
 make the doc edits listed in that item's **On pass** row.
@@ -1037,6 +1038,133 @@ claim doesn't name, or step 3 issues credentials.
 
 **On pass:** record the date in this table and in the Traffic through Claude
 Apps Gateway section of QUOTA_MONITORING.md.
+
+---
+
+## LV-20: The 2026-12 release as an upgrade: validate, quota units, guardrail scope
+
+| | |
+|---|---|
+| **Claim** | Upgrading from the previous public release replaces only the Lambda packages. `gip validate` prints `PASS` only for a control it saw hold. `gip quota` prints every limit with its unit, and credential-process's block messages read as documented for a token limit and for a dollar budget. `gip deploy guardrails` refuses an empty or `ALL` include list before any AWS call unless the profile records that choice. `gip init` proposes a list built from the profile's models, and a listed foundation-model ID guards calls through geographic and global cross-Region inference profiles. |
+| **Applies to** | OIDC, Direct STS federation, `SessionNameBinding=email`. Not run: `SessionNameBinding=none` or `sub`, Cognito Identity Pool federation, IAM Identity Center, Okta, Microsoft Entra ID. |
+| **Preconditions** | The previous release's auth, quota (`enable_finegrained_quotas: true`, cost mode), metering (`max`), dashboard and `s3bucket` (artifact bucket) stacks; sidecar monitoring; the `global` profile with one allowed Bedrock Region; two test users; a second app client in the user pool for the wrong-audience case. |
+| **Cost** | Five Claude Code prompts, $0.30 by Claude Code's own count; one-output-token calls from `gip validate` and `gip test`; six short Converse calls; 10 guardrail text units. The deployment's standing cost, about $0.07 a day, did not change. |
+
+**2026-12-10 and 2026-12-11 result (sandbox account `<account>`, `eu-central-1`, a pre-release build of this
+release, a Cognito user pool as a generic OIDC IdP, Claude Code 2.1.340 on macOS arm64):**
+
+1. **Upgrade.** The change set of each stack, created and deleted without being executed, held only the Lambda
+   functions' `Code` S3 keys (quota, metering) and a thumbprint list with no effective change (auth); the dashboard
+   and `s3bucket` stacks had none. `gip deploy` updated the auth, quota and metering stacks with no failure; the
+   metering stack also updated its subscription filter, which the change set had not listed, and it was the same
+   filter afterwards. A hand-set environment variable on the quota monitor survived the update, which left the
+   functions' environment alone. `gip test` passed 8 of 8 before and after the new client package was installed.
+   The deploy summary printed `Monthly budget: $50.00 (estimate)` and `Enforcement: block (monthly), alert
+   (daily)`.
+2. **`gip validate`** as `<user A>`, plain, `--quota`, `--json` and `--clear-cache`: exit 0. Identity, Allowed
+   model, Denied model and Denied Region were `PASS`. For the identity probe's second call (the same ID token
+   with another session name), STS answered `AccessDenied` (HTTP 403, "Not authorized to perform
+   sts:AssumeRoleWithWebIdentity"). The quota line was `SKIP` (`within_quota`) under the default $50 budget.
+   Under a 1,000-token block it was `PASS`, and the four controls that need credentials were `SKIP`. With a token
+   issued to the second app client, the four controls that need credentials were `ERROR`, the quota line was
+   `FAIL` on HTTP 401, and the command exited 1; asked directly, STS rejected that token with
+   `InvalidIdentityToken`.
+3. **Quota.** `gip quota set-user <user A> --monthly-limit 1K --enforcement block` printed `Monthly limit: 1,000
+   tokens`, the cache-reads note, the enforcement line and the note that the token limit replaces the default
+   dollar budget for that user only. After the block, credential-process printed the documented message, with
+   `Monthly quota exceeded: 110,771 / 1,000 tokens (11077.1%)`, and issued nothing. A $0.05 budget for `<user B>`
+   gave `Monthly spend limit exceeded: $0.11 / $0.05 (221.2%). Contact your administrator.`, with no `Current
+   Usage` section and no "/ 0 tokens" line. `set-user <user B> --daily-limit 5` alone exited 1, naming
+   `--monthly-tokens` and `--monthly-usd`. `show`, `list` and `usage` printed each limit with its unit. After
+   both user policies were deleted, both users got answers from Claude Code again.
+4. **Guardrail scope.** With guardrails enabled and an empty list, `gip deploy guardrails`, `gip deploy`,
+   `--dry-run` and `--show-commands` each exited 1 with the message that names both ways out, and made no AWS
+   call (every SDK call and subprocess was traced). `gip init --from-file` with an empty list stopped in the
+   same way, and so did `gip deploy guardrails --dry-run` with `ALL`.
+   `gip init --from-file` proposed `anthropic.claude-sonnet-4-5-20250929-v1:0`,
+   `anthropic.claude-haiku-4-5-20251001-v1:0`, `anthropic.claude-sonnet-5`, `anthropic.claude-opus-4-8`,
+   `anthropic.claude-fable-5` and `openai.gpt-6-sol`. Deployed, the enforced configuration read back exactly
+   these six, `messages COMPREHENSIVE`, `system SELECTIVE`, Classic tier. A harmful prompt to
+   `anthropic.claude-sonnet-5` returned `guardrail_intervened` for an administrator with Converse through
+   `eu.anthropic.claude-sonnet-5` and through `global.anthropic.claude-sonnet-5`, and for `<user A>` through
+   `global.anthropic.claude-sonnet-5`, with Converse and with Claude Code's streaming call (Claude Code answered
+   with the guardrail's blocked message). `<user A>`'s Converse call through `eu.` was refused by IAM before any
+   guardrail, because that profile sent it to a Region outside the allow list. Harmless prompts were answered.
+   After the stack was deleted, the configuration read back empty.
+5. **Notices.** `gip cowork generate` printed the Claude Desktop budget note word for word as `COWORK_3P.md`
+   shows it. Choosing the `global` profile in the interactive `gip init` printed the warning that the Region
+   allow-list limits the endpoint called, not where inference runs (the run stopped before the wizard saved
+   anything).
+
+Deviations and findings:
+
+- In a direct call, outside `gip`, `PutEnforcedGuardrailConfiguration` **accepted** `openai.gpt-6.2-sol`, a model
+  ID with two dots, in `eu-central-1` on 2026-12-11, although the documented `IncludedModels` pattern, which the
+  AWS CLI help and the CloudFormation resource schema of `AWS::Bedrock::EnforcedGuardrailConfiguration` both give,
+  allows one. `gip` refuses the ID before any AWS call. The list was restored 14 s later, and no model call was
+  made in between. Whether such an entry guards that model's calls was not tested. The ID was not tried through
+  CloudFormation, whose early validation refused a cross-Region inference profile ID, which also has a second
+  dot, on 2026-11-07.
+- With `credential_storage: session`, a new Claude Code session did not re-check the quota while the profile's
+  credentials file held an unexpired session: the first prompt after the block was answered. The block took
+  effect when the sidecar collector, which uses its own AWS profile, ran credential-process. Without a sidecar the
+  overshoot is expected to last until the credentials expire; that case was not run.
+- `gip quota usage` showed the client-side figure (2,937%, and $0.00 for `<user B>`), while the block used the
+  larger server-side figure (11,077% and 221%).
+- No Claude Code session of the run reached the client-side figures: in each short session the collector started
+  at the end of the session.
+- The Allowed model probe calls the profile's selected model (Claude Sonnet 4.5), while the generated client
+  settings pin Claude Sonnet 5 for the Sonnet tier.
+- credential-process headed a refused token (the wrong audience, HTTP 401 from the quota API) with `ACCESS
+  BLOCKED - QUOTA EXCEEDED`.
+- On the paths without credentials, the Denied model line's enforcement text named Anthropic models only,
+  although the policy also allowed OpenAI models.
+- `gip init --from-file` printed the proposed include list without the notes the wizard prints with it.
+- `gip destroy guardrails` checked every enabled Region of the account and printed a destroyed stack for each
+  Region that never had one.
+- `gip init --export-answers` followed by `--from-file` as a new profile set `enable_finegrained_quotas` to false:
+  the answers file has no key for it (seen in a scratch profile created from the export, not deployed).
+
+**2026-12-11 re-run with this release's code** (the same deployment, account and Region; the commands whose
+printed texts changed after the run above). After this re-run only documents and unit tests changed, three texts
+of `gip validate`, and the summary of `gip init --from-file`. In `gip validate`: its Identity line for
+`SessionNameBinding=none`; what it names as the enforcement point on the quota and credential cache lines of IAM
+Identity Center and no-sign-in profiles (this deployment uses neither); and one sentence of its `--help` text,
+which now names the probes that leave an access-denied event in CloudTrail. The `--from-file` summary now ends
+with the wizard's two notes, on Claude Desktop usage and per-user budgets and on a global inference profile;
+unit tests cover them, and no run against this deployment printed them. The re-run showed:
+
+- `gip validate` as `<user A>`, plain, `--quota`, `--json` and `--clear-cache`: exit 0, the same four `PASS` lines,
+  and a closing line that names this configuration and LV-20 (`--json`: the `note` field). With a 1,000-token block
+  policy, `--quota` exited 0 with Quota block `PASS` and the other controls `SKIP`, and Denied model named the same
+  policy as with credentials (`anthropic.*` and `openai.*` models); with the policy deleted, it exited 0 again.
+- `gip init --from-file` with guardrails on and no list printed the proposed `Guardrail scope:` and its notes, and
+  `gip deploy guardrails --dry-run` refused `openai.gpt-6.2-sol` as outside the documented pattern, with no AWS call.
+- The change sets held only the `Code` of the quota and metering functions. `gip deploy` updated those two stacks and
+  printed `Default policy, as the profile sets it:` with the `gip quota list --type default` line, `gip test` passed
+  8 of 8, and the `gip init` wizard printed its hint on when the quota is re-checked.
+- CloudTrail event history, looked up two hours after the re-run, for the five `gip validate` runs that made
+  model calls: in eu-central-1, five accepted `Converse` events (the allowed model) and five access-denied ones
+  (the denied model); in us-east-1, five access-denied `Converse` events (the denied Region). It held the
+  accepted `AssumeRoleWithWebIdentity` events of those runs and none for the identity check's refused call with
+  the other session name.
+
+Not run: the every-model guardrail scope, the service control policy that denies global profiles, IAM Identity
+Center, Okta, Microsoft Entra ID, `SessionNameBinding=none` (`gip deploy` refuses it while metering is `max`),
+`gip console`, the interactive wizard's guardrail questions and its Claude Desktop note, `gip quota set-group`,
+`set-default` and `import`, a model outside the include list as a negative control, the CloudFormation path for
+the two-dot ID, the Standard tier, application inference profiles in the include list, a run without the sidecar,
+and Claude Desktop.
+
+**PASS:** steps 1 to 5 hold as described. **FAIL:** a `PASS` line for a control the run did not see hold, a user
+over a blocking limit who receives credentials, an empty or `ALL` list that reaches CloudFormation without the
+recorded choice, or a listed model answering a blocked prompt.
+
+**On pass (done with this entry):** the "not live-tested" sentences of `gip validate`, the guardrail scope, the
+quota units and the "/ 0 tokens" messages name what this run covered and what stays not live-tested; the
+global-profile note and the "verified for `us.`" sentences include `eu.` and `global.` with Claude Sonnet 5; and
+the sentences about model IDs with a second dot say what is known: the documented pattern, `gip`'s refusal and
+the API's acceptance.
 
 ---
 

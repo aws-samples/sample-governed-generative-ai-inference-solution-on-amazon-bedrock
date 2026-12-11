@@ -8,6 +8,8 @@ This guide explains how to use this solution's credential helper with **Claude C
 
 > **Note:** Features that require Anthropic-hosted inference — including the Chat tab, Computer Use, and the Skills Marketplace — are not available in third-party platform mode. See the [Feature Matrix](https://claude.com/docs/cowork/3p/feature-matrix) for a full comparison.
 
+> **Per-user budgets.** On the credential-process path that this guide sets up, Claude Desktop usage is not counted toward per-user budgets. When quotas are enabled, credential-process checks the quota when it refreshes Desktop's credentials, so with `block` enforcement a user who is already over budget gets no new credentials at the next refresh, but Desktop usage is not added to the user's total. To count it per user, use server-side metering in `max` mode, with Direct STS federation and `SessionNameBinding=email` ([Server-side metering](QUOTA_MONITORING.md#server-side-metering-tamper-resistant-counts)), or the [Claude apps gateway](APPS_GATEWAY.md#gateway-or-credential-process) (not live-tested with Claude Desktop for either). `gip cowork generate`, and `gip init` when Claude Desktop support is enabled, print a short form of this note, except for sign-in type `none`, which has no per-user budgets. See [How CoWork usage is counted](#how-cowork-usage-is-counted).
+
 **Key insight:** The same authentication infrastructure this solution provides for Claude Code CLI also covers Claude Cowork 3P. This means a single deployment supports both:
 
 - **Claude Code** (terminal-based coding tool for developers)
@@ -306,19 +308,18 @@ Administrators often need to set additional MDM keys beyond the defaults generat
 
 ### Configuring via `gip init`
 
-During the interactive `gip init` wizard, you'll be prompted to add custom MDM keys when CoWork 3P is enabled:
+`gip init` asks `Enable Claude Desktop support?` and does not ask for custom MDM keys. After **Yes**, it keeps
+the keys already in the profile and, when there are none, says to add them in the profile JSON (next section).
+It also prints a short form of the per-user budgets note at the top of this guide (not for sign-in type `none`):
 
-```
-Claude Cowork (Desktop) Support
-Generate CoWork 3P MDM configuration during packaging? Yes
-Would you like to add custom MDM keys? Yes
-New MDM key name (empty to finish): coworkEgressAllowedHosts
-Value for 'coworkEgressAllowedHosts': ["*"]
-✓ MDM key: coworkEgressAllowedHosts=["*"]
-New MDM key name (empty to finish): coworkWebSearchEnabled
-Value for 'coworkWebSearchEnabled': true
-✓ MDM key: coworkWebSearchEnabled=true
-New MDM key name (empty to finish):
+```text
+Claude Desktop Support
+Generate MDM configuration for Claude Desktop with Amazon Bedrock
+? Enable Claude Desktop support? Yes
+✓ Claude Desktop MDM config will be generated during packaging
+Note: Claude Desktop usage is not counted toward per-user budgets on the credential-process path. When quotas are enabled, the quota is checked when Desktop's credentials are refreshed, but Desktop usage is not added to the user's total. To count it per user, use server-side metering in max mode (with Direct STS federation and SessionNameBinding=email) or the Claude apps gateway (not live-tested with Claude Desktop for either). See assets/docs/COWORK_3P.md.
+To add custom MDM keys (e.g. coworkWebSearchEnabled), edit your profile JSON directly.
+See: assets/docs/COWORK_3P.md → Custom MDM Keys
 ```
 
 ### Configuring via profile JSON

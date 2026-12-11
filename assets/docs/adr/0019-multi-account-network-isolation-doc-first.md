@@ -5,7 +5,8 @@ Status: Accepted · 2026-07-08
 ## Context
 
 Large customers ask for (a) one inference account per Geo/Country/LoB under a
-central payer with AWS Organizations (owner requirement, 2026-07-08) and (b)
+central payer with AWS Organizations (a requirement of the repository owner, its
+maintainer, 2026-07-08) and (b)
 private-network access via PrivateLink. Research established that both are
 mostly *placement and wiring* questions, not re-architectures:
 
@@ -40,6 +41,13 @@ package per account; B5 no org-read artifacts-bucket policy for StackSet
 assets; B6 collector/analytics same-account coupling. Also deferred:
 a `RequireVpce` template parameter and a managed `vpce-endpoints.yaml` stack,
 and a private-subnet `networking.yaml` variant.
+
+Label note (2026-12-10): B1 to B6 are this ADR's own labels. The known-limitations
+table in `MULTI_ACCOUNT.md` numbers its rows L1 to L6 separately: B3 is its L1 and
+B4 its L2; the organization-read policy that B5 lacked now exists as the artifacts
+bucket's opt-in `OrganizationId` parameter, and L3 records what remains. B1, B2 and
+B6 have no row there; B1 and B2 still hold (`quota-metering.yaml` builds the table
+ARN from `${AWS::AccountId}` and passes the processor the table name).
 
 ## Alternatives considered
 

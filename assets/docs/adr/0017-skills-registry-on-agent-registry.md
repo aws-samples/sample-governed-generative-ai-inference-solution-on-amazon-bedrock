@@ -33,11 +33,12 @@ curator are IAM roles optionally gated on IdP groups via
 supersedes the unimplemented `gip plugins` interface. Cross-account ships as
 an optional `aws:PrincipalOrgID` bucket-read policy only.
 
-## Rejected: pure-S3 greenfield registry (owner direction)
+## Rejected: pure-S3 greenfield registry (repository owner's direction)
 
 A self-built S3+DynamoDB registry would avoid the preview-namespace risk, but
-was rejected by owner direction: it re-implements approval state, audit,
-personas, and discovery that Agent Registry provides as a managed service, and
+was rejected by direction of the repository owner (its maintainer): it
+re-implements approval state, audit, personas, and discovery that Agent
+Registry provides as a managed service, and
 it forfeits the ecosystem trajectory (registry MCP endpoint, JWT
 group-gated discovery, first-class IaC types announced for GA). Build-scope
 discipline: we own renderers and validation, not a governance database.

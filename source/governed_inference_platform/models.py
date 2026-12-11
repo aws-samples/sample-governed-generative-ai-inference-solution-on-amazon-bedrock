@@ -1842,9 +1842,9 @@ def residency_geography_regions(cris_prefix: str | None) -> frozenset[str] | Non
 # AWS::Bedrock::EnforcedGuardrailConfiguration ModelEnforcement.IncludedModels pattern (Bedrock API
 # reference ModelEnforcement, and CloudFormation early validation observed 2026-11-07). One dot only,
 # so cross-Region inference profile IDs such as us.anthropic.claude-... are rejected. List the
-# foundation-model ID instead: a live check showed it also guards calls made through geographic
-# cross-Region inference profiles (verified for us. with Claude Haiku 4.5; global. profiles and
-# Application Inference Profiles were not tested).
+# foundation-model ID instead: live checks showed it also guards calls made through cross-Region inference
+# profiles (verified for us. with Claude Haiku 4.5, and for eu. and global. with Claude Sonnet 5 in eu-central-1
+# with the Classic tier, LIVE_VALIDATION.md LV-20; Application Inference Profiles were not tested).
 ENFORCED_GUARDRAIL_MODEL_ID = re.compile(
     r"^(ALL|([a-z0-9-]{1,63}[.][a-z0-9-]{1,63})([:][a-z0-9-]{1,63}){0,2}(/[a-z0-9]{12})?)$"
 )

@@ -173,7 +173,8 @@ gip init
 │   │       │   ├── No → use HTTP (plain text endpoint)
 │   │       │   └── Yes → domain name + Route53 hosted zone
 │   │       ├── Enable analytics? (Athena + S3 data lake)
-│   │       └── Enable quota monitoring?
+│   │       └── Enable quota monitoring? (IAM Identity Center: Enable quota enforcement?)
+│   │           ├── No → no quota questions
 │   │           └── Yes
 │   │               ├── How do you want to limit usage?
 │   │               │   ├── Cost-based (default) → monthly budget (USD) + daily budget (USD, 0 = no daily cap)
@@ -183,7 +184,7 @@ gip init
 │   │               └── Quota re-check interval (minutes)
 │   │
 │   ├── Enable Windows builds? (CodeBuild)
-│   ├── Generate CoWork 3P MDM config?
+│   ├── Enable Claude Desktop support?
 │   └── Distribution method?
 │       ├── Presigned S3 URLs
 │       ├── Authenticated Landing Page
@@ -337,7 +338,7 @@ Choose how the `credential-process` binary stores AWS temporary credentials on t
 | **Keyring** | OS secure storage (macOS Keychain, Windows Credential Manager, Linux Secret Service) | Production, and recommended for CoWork 3P |
 | **Session Files** | Temp files in `~/.aws/credentials` and `~/.gip-session/` | Dev/testing — simpler, wiped on logout |
 
-Default is **Session Files**. Both modes work for Claude Code CLI. For **CoWork Desktop 3P**, Keyring is strongly recommended: CoWork resolves credentials through `inferenceBedrockProfile` → boto3's named-profile resolution, and boto3 reads `~/.aws/credentials` before the `credential_process` entry in `~/.aws/config`. In Session Files mode, that means boto3 uses whatever static credentials the last CLI invocation wrote to the file and will **not** auto-refresh them through `credential_process` once they expire — CoWork fails with `403 The security token included in the request is invalid` until the CLI is run again to repopulate the file. Keyring mode keeps `~/.aws/credentials` untouched, so boto3 falls through to `credential_process` and the binary handles refresh transparently. Keyring may show a one-time OS permission prompt on first use.
+Default is **Session Files**. Both modes work for Claude Code CLI. For **CoWork Desktop 3P**, Keyring is strongly recommended: CoWork resolves credentials through `inferenceBedrockProfile` → boto3's named-profile resolution, and boto3 reads `~/.aws/credentials` before the `credential_process` entry in `~/.aws/config`. In Session Files mode, that means boto3 uses whatever static credentials the last CLI invocation wrote to the file and will **not** auto-refresh them through `credential_process` once they expire — CoWork fails with `403 The security token included in the request is invalid` until the CLI is run again to repopulate the file. Keyring mode keeps `~/.aws/credentials` untouched, so boto3 falls through to `credential_process` and the binary handles refresh transparently. Keyring may show a one-time OS permission prompt on first use. The same order affects quota checks: in Session Files mode a new Claude Code session uses the credentials in `~/.aws/credentials` without running `credential-process`, so the quota is not re-checked when the session starts ([Periodic Quota Re-Check](assets/docs/QUOTA_MONITORING.md#periodic-quota-re-check)).
 
 ---
 
@@ -472,7 +473,7 @@ You can enable this later by re-running `gip init` and `gip deploy analytics`.
 
 Limits each user's monthly usage, by estimated cost in US dollars (the default) or by token count, with an optional daily limit. Sends SNS alerts at 80%, 90%, and 100% of limits. Can block credential issuance when limits are exceeded.
 
-With OIDC sign-in, the wizard then asks the questions below; at present it asks them after a **No** as well. With IAM Identity Center sign-in, the question reads `Enable quota enforcement?` and the wizard asks none of the questions in the rest of this section.
+With OIDC sign-in, the wizard asks the questions below only after **Yes**. With IAM Identity Center sign-in, the question reads `Enable quota enforcement?`, and the wizard asks the same questions, also only after **Yes**. After **No**, it asks none of them and leaves any limits already saved in the profile as they are.
 
 **Q: `How do you want to limit usage?`**
 
@@ -515,10 +516,10 @@ Both choices continue with:
 Recommended defaults: Daily = **alert**, Monthly = **block**
 
 **Q: `Quota check interval (minutes):`**
-How often quota is re-checked when credentials are cached.
-- `0` = check every request (adds ~200ms latency, strictest enforcement)
-- `30` = every 30 minutes (default — good balance)
-- `60` = hourly (minimal impact, 1-hour enforcement gap)
+How often credential-process re-checks the quota when it returns cached credentials. It re-checks only when it runs, and with Session Files storage a new Claude Code session does not run it while `~/.aws/credentials` holds the profile's credentials ([Periodic Quota Re-Check](assets/docs/QUOTA_MONITORING.md#periodic-quota-re-check)).
+- `0` = on every credential-process run (adds ~200ms each time, strictest)
+- `30` = when 30 minutes have passed since the last check (default — good balance)
+- `60` = when an hour has passed (minimal impact)
 
 **Q: `Enable sidecar bypass detection (CloudWatch metrics + SNS alerts)?`**
 Asked only with sidecar monitoring. Default: **No**. Quota usage is measured from the telemetry each user's local collector sends, so usage is not counted while a user's collector is stopped. This opt-in control compares CloudTrail records of Amazon Bedrock calls with the reported telemetry and flags users who call Amazon Bedrock without a running collector. See [Sidecar Bypass Detection](assets/docs/QUOTA_MONITORING.md#sidecar-bypass-detection).
@@ -538,9 +539,11 @@ Deploys an AWS CodeBuild project to compile the Windows `.exe` binary using Nuit
 
 ##### Claude Cowork (Desktop) Support
 
-**Q: `Generate CoWork 3P MDM configuration during packaging?`**
+**Q: `Enable Claude Desktop support?`**
 
 When **Yes**, every `gip package` run also writes Claude Desktop (Claude Cowork) configuration files into the package, next to the installer. They point Claude Desktop at Bedrock through the same credential infrastructure. No extra AWS resources required.
+
+> **Per-user budgets.** After **Yes**, the wizard prints a note, except for sign-in type `none`, which has no per-user budgets: on this credential-process path, Claude Desktop usage is not counted toward per-user budgets. When quotas are enabled, the quota is checked when Desktop's credentials are refreshed, so with `block` enforcement a user who is already over budget gets no new credentials, but Desktop usage is not added to the user's total. Server-side metering in `max` mode, with Direct STS federation and `SessionNameBinding=email`, and the [Claude apps gateway](assets/docs/APPS_GATEWAY.md#gateway-or-credential-process) can count it per user (not live-tested with Claude Desktop for either). See [How CoWork usage is counted](assets/docs/COWORK_3P.md#how-cowork-usage-is-counted).
 
 Files in the package (`dist/<profile>/<timestamp>/`):
 - `cowork-3p.mobileconfig` (macOS)
@@ -603,9 +606,11 @@ Routes Bedrock requests across multiple AWS regions within a geography for highe
 
 > **Important:** Claude models 3.7 and newer require cross-region inference. Direct single-region invocation is only available for older models.
 
+> **Global profiles and data residency.** `gip init` sets the profile's Region allow-list (`allowed_bedrock_regions`) to the destination Regions of the inference profile you choose; for **Global**, that is the destination Regions of the model's Global profile, a long list that for some models, not all, is every commercial Region the sample lists. The Region condition limits which Amazon Bedrock endpoint a call is sent to, not where inference runs, so after you choose **Global** the wizard warns that a request can be processed in any supported commercial AWS Region. If you need data residency, choose a geographic profile, or deny global profiles across your organization with the service control policy in [Organization-Wide Enforcement](assets/docs/DEPLOYMENT.md#organization-wide-enforcement-optional).
+
 **Q: `Select source region:`**
 
-The AWS region where Bedrock API calls originate. Choose the region closest to your developers or your primary AWS region. Requests may be routed to other regions within the profile for capacity, but billing and data residency are anchored to the selected geography.
+The AWS region where Bedrock API calls originate. Choose the region closest to your developers or your primary AWS region. Requests may be routed to other regions within the profile for capacity: with a geographic profile they stay in its geography, and with **Global** they can run in any supported commercial Region.
 
 ---
 
@@ -762,7 +767,8 @@ This will:
 - Test OIDC authentication
 - Verify AWS credential retrieval
 - Check Amazon Bedrock access
-- (Optional) Test actual API calls with `--api` flag
+
+To check the controls with real calls, run `poetry run gip validate`: in one run it checks that the session name is the token claim the role's trust policy binds (the user's email with `SessionNameBinding=email`; with `none` nothing binds it and that line is `SKIP`), that the allowed model answers, and that a model and a Region outside the allow list are denied ([CLI reference](assets/docs/CLI_REFERENCE.md#gip-validate)).
 
 ### Step 6: Distribute Packages to Users
 

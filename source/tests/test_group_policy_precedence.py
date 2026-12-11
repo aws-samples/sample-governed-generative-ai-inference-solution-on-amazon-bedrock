@@ -198,16 +198,19 @@ class TestQuotaShowListsEveryGroupPolicy:
         assert rc == 0
         assert "Applied Policy: group:alert-100m" in out
         assert "access is denied when any one of them would deny" in out
-        assert "group:block-500m: monthly 500.0M tokens (monthly block, daily alert)" in out
-        assert "group:alert-100m: monthly 100.0M tokens (monthly alert, daily alert)" in out
+        assert "group:block-500m: monthly limit 500,000,000 tokens (monthly block, daily alert)" in out
+        assert "group:alert-100m: monthly limit 100,000,000 tokens (monthly alert, daily alert)" in out
 
     def test_lists_a_daily_spend_limit(self, capsys):
         """A cost group whose only blocking limit is a daily spend cap shows that cap."""
         spend = _item("spend", cost=100, daily_cost=5, monthly="alert", daily="block", mode="cost")
         rc, out = self._show([spend, BLOCK_HIGH], capsys)
         assert rc == 0
-        assert "group:spend: monthly 0 tokens, monthly $100.00, daily $5.00 (monthly alert, daily block)" in out
-        assert "group:block-500m: monthly 500.0M tokens (monthly block, daily alert)" in out
+        assert (
+            "group:spend: monthly budget $100.00 (estimate), daily budget $5.00 (estimate) (monthly alert, daily block)"
+            in out
+        )
+        assert "group:block-500m: monthly limit 500,000,000 tokens (monthly block, daily alert)" in out
 
     def test_single_group_policy_prints_no_list(self, capsys):
         rc, out = self._show([BLOCK_HIGH], capsys)
