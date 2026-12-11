@@ -1,6 +1,6 @@
 # ADR-0031: Defer live AWS validation and ledger the gap
 
-Status: Accepted (recorded retroactively 2026-07-29; owner decision made 2026-07-13)
+Status: Accepted (recorded retroactively 2026-07-29; decision made 2026-07-13 by the repository owner, its maintainer)
 
 Progress note (2026-08-14): the deferred plan has now been substantially
 executed in a fresh Cognito OIDC sandbox, including all-stack deployment and
@@ -13,7 +13,7 @@ terminal sweep is pending. The current ledger is
 ## Context
 
 Before the hardening pass closed, a live-validation plan listed the runtime
-claims that only real AWS behavior can prove. On 2026-07-13 the owner chose
+claims that only real AWS behavior can prove. On 2026-07-13 the repository owner chose
 **"Defer and ledger"**: the plan became an execution backlog, not evidence.
 At the time the decision was recorded only in that plan and not in an ADR,
 although every decision here, accepted or rejected, gets one. This ADR
@@ -39,7 +39,7 @@ the hardening pass closed, on 2026-07-14.
 
 1. **Execute the plan before the hardening pass closed** — not taken; estimated
    ~1 elapsed day over 2–3 calendar days and ~$5–10, with several changes to a
-   shared sandbox that each needed the owner's confirmation.
+   shared sandbox that each needed the repository owner's confirmation.
 
 ## Consequences
 

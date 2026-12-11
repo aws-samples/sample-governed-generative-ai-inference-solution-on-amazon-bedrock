@@ -17,6 +17,8 @@ poetry run gip console --no-browser    # print the URL only (headless / remote-f
 
 ![Deployment console — module selection with dependency-aware cards (dark theme)](../images/console-modules.png)
 
+The Bedrock Guardrails card in this screenshot shows an older description: today it says the enforcement covers the models the profile configures, and that covering every model in the account is a separate choice, made in `gip init` or with `guardrails.account_wide: true` in an answers file.
+
 The console follows the AWS console's visual language, with **light and dark themes** — it defaults to your OS preference and the toggle in the top navigation persists your choice in the browser.
 
 ## What it is (and is not)

@@ -124,6 +124,7 @@ class TestCommandImports:
             ("governed_inference_platform.cli.commands.package", ["PackageCommand"]),
             ("governed_inference_platform.cli.commands.distribute", ["DistributeCommand"]),
             ("governed_inference_platform.cli.commands.test", ["TestCommand"]),
+            ("governed_inference_platform.cli.commands.validate", ["ValidateCommand"]),
             (
                 "governed_inference_platform.cli.commands.context",
                 [
@@ -182,6 +183,7 @@ class TestCommandImports:
             ("governed_inference_platform.cli.commands.package", "PackageCommand"),
             ("governed_inference_platform.cli.commands.distribute", "DistributeCommand"),
             ("governed_inference_platform.cli.commands.test", "TestCommand"),
+            ("governed_inference_platform.cli.commands.validate", "ValidateCommand"),
             ("governed_inference_platform.cli.commands.context", "ContextListCommand"),
             ("governed_inference_platform.cli.commands.context", "ContextCurrentCommand"),
             ("governed_inference_platform.cli.commands.context", "ContextUseCommand"),

@@ -46,6 +46,7 @@ flowchart TB
     Skipped["Malformed, missing-ID, or zero/invalid-token record<br/>rejected before dedup<br/>InvalidRecords metric + alarm"]
 
     Usage["UserQuotaMetrics<br/>client totals and server_* totals"]
+    UsageCmd["gip quota usage<br/>client totals only"]
     Policies["QuotaPolicies<br/>user, group, default"]
     Drift["MeteringDrift metric<br/>and SNS alert above threshold"]
 
@@ -70,6 +71,7 @@ flowchart TB
     Binding -.->|none: per-user label is client-asserted| Usage
     Processor -.-> Skipped
     Monitor -->|compare client vs server| Drift
+    Usage -->|client totals| UsageCmd
 
     Credential --> Auth --> Check
     Usage --> Check
@@ -92,12 +94,12 @@ This decision applies to the **credential-process/direct IAM path** at credentia
 
 > **Prerequisites**: Monitoring must be enabled and the dashboard stack deployed. See the [CLI Reference](CLI_REFERENCE.md#deploy-deploy-infrastructure) for deployment details.
 
-During `gip init` with OIDC sign-in, quota monitoring is **enabled by default** when monitoring is enabled. You'll be prompted to configure:
+During `gip init` with OIDC sign-in, quota monitoring is **enabled by default** when monitoring is enabled. After **Yes** to `Enable quota monitoring?`, you'll be prompted to configure:
 - How to limit usage: a budget in US dollars per user (the default: $50 a month, with an optional daily budget) or a token count
 - With a token count: the monthly token limit per user (default: 225 million tokens), with automatic threshold calculation (80% warning at 180M, 90% critical at 202.5M) and a daily token limit with burst buffer (auto-calculated from monthly)
 - Enforcement modes for daily and monthly limits
 
-With IAM Identity Center sign-in, quota enforcement is off by default and the wizard asks only whether to enable it.
+With IAM Identity Center sign-in, the question is `Enable quota enforcement?`, off by default, and after **Yes** the wizard asks the same questions. After **No** on either path, it asks none of them.
 
 Deploy using `poetry run gip deploy` (deploys all enabled stacks) or `poetry run gip deploy quota` for just the quota stack. The OIDC configuration is automatically passed from your profile settings. For complete deployment instructions, see the [CLI Reference](CLI_REFERENCE.md#deploy-deploy-infrastructure).
 
@@ -115,14 +117,23 @@ Set dollar limits instead of (or alongside) token limits. Cost is calculated ser
 ### Setting cost limits
 
 ```bash
-# Set $50/month budget for a user (--budget is shorthand for --monthly-cost-limit)
-gip quota set-user user@company.com --budget 50
+# Set a $50/month budget for a user (--monthly-usd, --budget and --monthly-cost-limit set the same limit)
+gip quota set-user user@company.com --monthly-usd 50
 
-# Set $10/day budget for a team
-gip quota set-group engineering --daily-budget 10
+# Set a $10/day budget for a team (--daily-usd, --daily-budget and --daily-cost-limit set the same limit)
+gip quota set-group engineering --daily-usd 10
 
-# Interactive mode (prompts for budget when no flags provided)
+# Interactive mode (asks for a budget when no limit flag is given; needs a terminal)
 gip quota set-user user@company.com
+```
+
+`gip quota` prints a dollar limit with its unit and marks it as an estimate, because it is compared with the
+estimated cost of the tokens used, not with your bill:
+
+```text
+Created user quota policy for user@company.com
+  Monthly budget: $50.00 (estimate)
+  Enforcement: alert (monthly), alert (daily)
 ```
 
 ### Pricing rates ($/MTok)
@@ -208,11 +219,12 @@ carries the same metric, and prices later new IDs by the policy without a line. 
 embedded metric, `UnknownModelPriced` in the `GIP/Pricing` namespace with a
 `FunctionName` dimension, and each stack alarms on it for its own function:
 
-- quota-monitoring stack: an alarm on `gip-quota-monitor` that notifies the
-  quota alert topic.
-- quota-metering stack: `<stack name>-unknown-model-priced`, on
-  `gip-metering-processor` in each region, notifying `AlarmTopicArn` when you
-  set one.
+- quota-monitoring stack: `QuotaMonitorUnknownModelAlarm`, on
+  `gip-quota-monitor`, notifying the quota alert topic. It has no fixed alarm
+  name; find it by that logical ID in the stack's resources.
+- quota-metering stack: `MeteringUnknownModelAlarm`, named
+  `<stack name>-unknown-model-priced`, on `gip-metering-processor` in each
+  region, notifying `AlarmTopicArn` when you set one.
 
 The metric counts first sightings per instance, not tokens or requests: the
 alarm returns to OK after a quiet period while the model is still being
@@ -346,6 +358,8 @@ Behavior:
 
 Fine-grained quotas allow administrators to set different limits for different users and groups, with a clear precedence hierarchy.
 
+To turn them on, set the profile field `enable_finegrained_quotas` to `true`, or set `quota.enable_finegrained_quotas: true` in the answers file of `gip init --from-file` (which also needs `quota.enabled: true`), then redeploy the quota stack with `gip deploy quota`. An answers file that leaves the key out keeps the value the profile already has, and `false` turns the policies off again. The answers-file key is unit-tested; not live-tested.
+
 ### Policy Types
 
 1. **User Policies**: Apply to a specific user by email address
@@ -367,24 +381,29 @@ Threshold alerts (the 80%, 90% and 100% emails from the quota monitor) never fol
 
 Each policy can configure two types of limits:
 
-| Limit Type           | Description                        | Reset Period     |
-| -------------------- | ---------------------------------- | ---------------- |
-| Monthly Token Limit  | Maximum tokens per calendar month  | 1st of each month|
-| Daily Token Limit    | Maximum tokens per day             | UTC midnight     |
+| Limit Type           | Description                                                | Reset Period      |
+| -------------------- | ---------------------------------------------------------- | ----------------- |
+| Monthly budget       | Maximum estimated cost in US dollars per calendar month    | 1st of each month |
+| Daily budget         | Maximum estimated cost in US dollars per day               | UTC midnight      |
+| Monthly token limit  | Maximum tokens per calendar month                          | 1st of each month |
+| Daily token limit    | Maximum tokens per day                                     | UTC midnight      |
 
 ### Managing Policies with CLI
 
 Use the `gip quota` commands to manage policies:
 
 ```bash
-# Set a user-specific policy
-gip quota set-user john.doe@company.com --monthly-limit 500M --daily-limit 20M
+# Set a user-specific policy: a dollar budget (recommended)
+gip quota set-user john.doe@company.com --monthly-usd 100 --daily-usd 10
+
+# Or a token limit
+gip quota set-user john.doe@company.com --monthly-tokens 500M --daily-tokens 20M
 
 # Set a group policy
-gip quota set-group engineering --monthly-limit 400M
+gip quota set-group engineering --monthly-usd 400
 
 # Set the default policy for all users
-gip quota set-default --monthly-limit 225M --daily-limit 8M
+gip quota set-default --monthly-usd 50
 
 # List all policies
 gip quota list
@@ -402,6 +421,31 @@ gip quota delete group engineering
 # Temporarily unblock a user who exceeded quota
 gip quota unblock john.doe@company.com --duration 24h
 ```
+
+The flags `--monthly-usd`, `--daily-usd`, `--monthly-tokens` and `--daily-tokens` name their unit. They set the
+same limits as `--budget` (or `--monthly-cost-limit`), `--daily-budget` (or `--daily-cost-limit`),
+`--monthly-limit` and `--daily-limit`, which keep working; give one flag per limit. A daily token limit given
+without a monthly token limit and without a dollar flag is refused.
+
+Every limit that `gip quota` prints carries its unit: `Monthly limit: 1,000 tokens` for a token limit and
+`Monthly budget: $50.00 (estimate)` for a dollar one, in `set-user`, `set-group`, `set-default`, `show`,
+`list` and `usage`. A policy with no monthly limit of either kind shows `Monthly limit: none`.
+
+`gip quota usage` shows the usage that client telemetry reports: the `total_tokens`, `daily_tokens`,
+`estimated_cost` and `daily_cost_usd` fields of the user's month row, not its `server_*` fields. With
+[server-side metering](#server-side-metering-tamper-resistant-counts) in `max` mode, the quota check decides on
+the higher of the two, so the command shows less than the figure a block is decided on whenever client telemetry
+missed usage that the server counted: while the user's sidecar is stopped, for example, or for ChatGPT Work and
+Codex users, who send no Claude Code telemetry. In the run recorded as [LV-20](LIVE_VALIDATION.md#lv-20-the-2026-12-release-as-an-upgrade-validate-quota-units-guardrail-scope), it showed 2,937%
+for a user blocked at 11,077%, and $0.00 for a user blocked at 221% who had no client telemetry. The figure the
+check enforces is in the block message: credential-process prints it, and `gip validate --quota` repeats it on its
+Quota block line. Both print it for a user over a blocking limit; for a user within quota, the quota API's
+message carries no figure.
+
+When you set a token limit for a user or a group while the default policy is a dollar budget, the command
+says that the token limit replaces that budget for that user, or for that group's members, only, and prints the
+command that reverts it: `gip quota delete user <email>` or `gip quota delete group <name>`, followed by
+`--profile <name>` when you gave one. See [Policy Precedence](#policy-precedence).
 
 ### Token Value Shortcuts
 
@@ -506,7 +550,7 @@ The credential provider opens a browser page showing quota status when:
 
 The browser page displays:
 - **Status header**: Warning (⚠️) or Blocked (🚫)
-- **Monthly usage**: Progress bar with percentage
+- **Monthly usage**: Progress bar with percentage (if a monthly token limit is set)
 - **Daily usage**: Progress bar with percentage (if daily limits configured)
 - **Message**: Explanation and guidance
 
@@ -515,7 +559,7 @@ The browser page displays:
 In addition to browser notifications, the terminal shows:
 
 **Warning (80%+ usage):**
-```
+```text
 ============================================================
 QUOTA WARNING
 ============================================================
@@ -525,7 +569,7 @@ QUOTA WARNING
 ```
 
 **Blocked (100%+ usage):**
-```
+```text
 ============================================================
 ACCESS BLOCKED - QUOTA EXCEEDED
 ============================================================
@@ -542,18 +586,39 @@ To request an unblock, contact your administrator.
 ============================================================
 ```
 
+**Blocked by a dollar budget:** the message gives the dollar figures. The `Current Usage` lines show only token
+limits that are set, so a policy with a dollar budget and no token limit has none (the browser page likewise
+has no monthly token bar):
+```text
+============================================================
+ACCESS BLOCKED - QUOTA EXCEEDED
+============================================================
+
+Monthly spend limit exceeded: $50.12 / $50.00 (100.2%). Contact your administrator.
+
+Policy: user:john.doe@company.com
+
+To request an unblock, contact your administrator.
+============================================================
+```
+
 ### Periodic Quota Re-Check
 
-By default, quota is re-checked every 30 minutes even when credentials are cached. The re-check runs only when credential-process runs: when a new session starts, or when an AWS SDK refreshes credentials before they expire ([process credential provider](https://docs.aws.amazon.com/sdkref/latest/guide/feature-process-credentials.html)). A client that already holds credentials keeps using them until they near expiry, so a block doesn't end a running session. The interval bounds how long credential-process keeps returning cached credentials after a block.
+By default, quota is re-checked every 30 minutes even when credentials are cached. The re-check runs only when credential-process runs for the profile's credentials, and for an OIDC sign-in profile when that happens depends on `credential_storage`. (On an IAM Identity Center profile, credential-process keeps no credential cache and checks the quota each time it runs, `source/go/cmd/credential-process/idc.go`, so the interval does not apply.)
+
+- **`keyring`:** credential-process keeps the credentials in the OS keyring and writes nothing to `~/.aws/credentials`, so a client runs it when it needs credentials and holds none, as when a new Claude Code session starts ([process credential provider](https://docs.aws.amazon.com/sdkref/latest/guide/feature-process-credentials.html)). This follows from the code; it is not live-tested.
+- **`session` (the default):** credential-process writes the credentials to the profile's section of `~/.aws/credentials`, and an AWS SDK takes them from that file before it considers `credential_process` (as `RemoveFromCredentialsFile` in `source/go/internal/storage/session.go` notes). So a new session uses the keys in the file without running credential-process, and the quota is not re-checked then. credential-process runs again when something else asks it for the profile's credentials: with sidecar monitoring, the local collector, which uses its own `<profile>-collector` AWS profile, whenever its AWS SDK asks for credentials, for example when the collector starts; the `awsAuthRefresh` command that `gip package` sets in Claude Code's settings, which Claude Code runs after a credential failure, so not while the keys in the file are valid; or any client once the profile's section is gone from the file (`credential-process --clear-cache` removes it). In the run recorded as [LV-20](LIVE_VALIDATION.md#lv-20-the-2026-12-release-as-an-upgrade-validate-quota-units-guardrail-scope) (sidecar monitoring, Direct STS), the first Claude Code prompt after a block was answered, and the block took effect when the collector ran credential-process. Without a sidecar, the block can take effect only when the credentials in the file expire (`max_session_duration`, which `gip init` proposes as 12 hours for Direct STS); that follows from the code and was not run.
+
+A client that already holds credentials keeps using them until they near expiry, so a block doesn't end a running session. The interval bounds how long credential-process keeps returning cached credentials after a block, each time it runs; it is not the delay before a block takes effect. To shorten that delay, lower `max_session_duration` ([Recommendation for Tight Enforcement](#recommendation-for-tight-enforcement)); with `credential_storage: keyring`, a new session also runs credential-process (by the code; not live-tested).
 
 Configure during `gip init`:
 
-| Interval | Check Frequency | Max Enforcement Delay | UX Impact |
-|----------|----------------|----------------------|-----------|
-| 0 | Every request | Immediate | ~200ms per request |
-| 15 | Every 15 min | 15 minutes | Minimal |
-| 30 (default) | Every 30 min | 30 minutes | Imperceptible |
-| 60 | Every hour | 1 hour | None |
+| Interval | When credential-process re-checks before returning cached credentials | UX Impact |
+|----------|----------------------------------------------------------------------|-----------|
+| 0 | Each time it runs | ~200ms each time it runs |
+| 15 | When 15 minutes have passed since the last check | Minimal |
+| 30 (default) | When 30 minutes have passed since the last check | Imperceptible |
+| 60 | When an hour has passed since the last check | None |
 
 **How it works:**
 
@@ -567,9 +632,9 @@ Configure during `gip init`:
 
 **Trade-offs:**
 
-- **Interval = 0** (strictest): Every request checks quota. Adds ~200ms latency to each credential request. Use for strict cost control where immediate enforcement is critical.
+- **Interval = 0** (strictest): Every credential-process run checks quota. Adds ~200ms latency to each credential request. Use for strict cost control; a block still takes effect only when credential-process runs (see above).
 - **Interval = 30** (recommended): Balance between enforcement tightness and user experience. New credential requests are blocked within 30 minutes of exceeding quota; a running session keeps its credentials until they expire.
-- **Interval = 60+** (relaxed): Minimal impact but users may work up to an hour after being blocked.
+- **Interval = 60+** (relaxed): Minimal impact, but credential-process may keep returning cached credentials for up to an hour after a block.
 
 The check happens in the background when returning cached credentials - users only see a browser notification if their quota status changes.
 
@@ -738,22 +803,30 @@ When `enforcement_mode` is set to `"block"` for a policy, the system will deny c
 1. **Quota Check API**: A real-time API endpoint checks user quota before credential issuance
 2. **Enforcement Point**: The credential provider calls the quota check API after OIDC authentication
 3. **Block Triggers**: Access is blocked when:
-   - Monthly token usage ≥ monthly_token_limit
+   - Estimated monthly cost ≥ monthly_cost_limit (if configured)
+   - Monthly token usage ≥ monthly_token_limit (if configured)
+   - Estimated daily cost ≥ daily_cost_limit (if configured)
    - Daily token usage ≥ daily_token_limit (if configured)
+
+   The monthly limits block only when the policy's monthly enforcement is `block` (`--enforcement block`), and
+   the daily limits only when its daily enforcement is `block` (`--daily-enforcement block`).
 
 ### Configuring Blocking
 
 Enable blocking for a policy:
 
 ```bash
-# Set user policy with blocking enabled
-gip quota set-user john.doe@company.com --monthly-limit 10M --enforcement block
+# Set user policy with blocking enabled: a dollar budget (recommended)
+gip quota set-user john.doe@company.com --monthly-usd 10 --enforcement block
+
+# Or a token limit
+gip quota set-user john.doe@company.com --monthly-tokens 10M --enforcement block
 
 # Set group policy with blocking
-gip quota set-group engineering --monthly-limit 50M --enforcement block
+gip quota set-group engineering --monthly-usd 200 --enforcement block
 
 # Set default with blocking
-gip quota set-default --monthly-limit 225M --enforcement block
+gip quota set-default --monthly-usd 50 --enforcement block
 ```
 
 ### Admin Override (Unblock)
@@ -992,15 +1065,23 @@ gip deploy quota --parameters EnableBypassDetection=true
 - Requires email claim in JWT tokens, or email as IAM session name for Identity Center users (see [IAM Identity Center Setup](providers/iam-identity-center-setup.md))
 - Group membership requires JWT group claims from identity provider (not available for IDC users — user-level policies only)
 - Enforcement only at credential issuance (see [Enforcement Timing](#enforcement-timing) for mitigation)
+- **`gip quota usage` and the quota alerts show the client figure.** With `metering_mode: max`, a block is decided on the higher of the client and the server figure, so a user can be blocked while `gip quota usage` shows less than the limit, or nothing for a user with no client telemetry, and the quota monitor alerts on the client figure. Observed in the run recorded as [LV-20](LIVE_VALIDATION.md#lv-20-the-2026-12-release-as-an-upgrade-validate-quota-units-guardrail-scope): 2,937% shown for a block at 11,077%, and $0.00 for a block at 221%. The enforced figure is in the block message, which credential-process prints and `gip validate --quota` repeats, for a user over a blocking limit. See [Shadow vs Max Mode](#shadow-vs-max-mode).
+- **With `credential_storage: session` (the default), a new Claude Code session does not re-check the quota** while `~/.aws/credentials` holds the profile's credentials, because an AWS SDK uses those keys without running credential-process. Observed once, in the configuration recorded as [LV-20](LIVE_VALIDATION.md#lv-20-the-2026-12-release-as-an-upgrade-validate-quota-units-guardrail-scope): the first prompt after a block was answered, and the block took effect when the sidecar collector ran credential-process for its own profile. By the code and not run: without a sidecar, a blocked user keeps working until those credentials expire. What an administrator can do today: lower `max_session_duration` ([Recommendation for Tight Enforcement](#recommendation-for-tight-enforcement)); `credential_storage: keyring` makes an AWS SDK run credential-process when a new session starts, by the code and not live-tested. See [Periodic Quota Re-Check](#periodic-quota-re-check).
 - **Sidecar attribution is client-asserted, in both directions.** In sidecar mode the `user.email` on telemetry comes from the developer's own machine (the local collector copies it from request headers), and the developer's federated role may write OTLP metrics to the account's CloudWatch dataset. A user with valid credentials can therefore report usage under another user's email: hide their own usage, or inflate a colleague's and push them over quota so that the colleague is blocked. `max` metering mode does not prevent the second case, because it enforces the larger of the client and server figures. For enforcement that must resist this, use central mode, where the collector takes `user.email` from the ALB-validated JWT, with [server-side metering](#server-side-metering-tamper-proof-usage) and `SessionNameBinding=email`, so that the server figure is charged to the user the token names (without binding, the session name the metering processor keys on is client-asserted). Central mode doesn't grant that direct dataset write: the auth templates allow `AllowCloudWatchOtlpMetrics` only when `MonitoringMode=sidecar`, which `gip deploy` sets from the profile.
 
 ## CoWork 3P Usage Counting
 
 The GIP credential-process/MDM path treats CoWork service-token telemetry as
-aggregate-only. It is not counted toward individual `gip quota` records. The
-credential process still checks quota when it refreshes Desktop's AWS
-credentials, but GIP does not claim that aggregate Desktop telemetry is mapped
-back to the user.
+aggregate-only. It is not counted toward individual `gip quota` records. When
+quotas are enabled, the credential process still checks quota when it refreshes
+Desktop's AWS credentials, but GIP does not claim that aggregate Desktop
+telemetry is mapped back to the user. To count Desktop usage per user, use
+[server-side metering](#server-side-metering-tamper-resistant-counts) in `max`
+mode, with Direct STS federation and `SessionNameBinding=email`, or the Claude
+Apps Gateway below; neither is live-tested with Claude Desktop.
+`gip cowork generate`, and `gip init` when Claude Desktop support is enabled,
+print this as a note, except for sign-in type `none`, which has no per-user
+budgets.
 
 Claude Apps Gateway deployments use the upstream gateway's own per-request
 spend controls and telemetry contract. See the exact pinned source under
@@ -1145,6 +1226,11 @@ fails as in the "setting turned off after adopting" row.
 | `shadow` (default) | Collect `server_*` figures and reconcile against client telemetry. **Enforcement is unchanged** - run this for at least 2 weeks to validate identity mapping before tightening. Cache-token fidelity was live-verified on 2026-08-14. |
 | `max` | `quota_check` enforces on `max(client, server)` for monthly/daily tokens and cost. A stopped sidecar no longer reduces enforced usage; client figures still cover server-side collection gaps. Switch by setting `metering_mode: "max"` and redeploying the quota + metering stacks. **Required for ChatGPT Work and Codex users**: they emit no Claude Code OTEL metrics, so `shadow` enforces on a client figure of zero (live-verified 2026-10-02: the same over-budget user received credentials in `shadow` and was refused in `max`). |
 | `strict` | **Not implemented** (Phase 3). Prerequisites: cache-token fidelity resolved, session-name binding hardened, coverage alarms quiet for a full billing cycle. |
+
+In `max` mode, `gip quota usage` and the quota monitor's alerts show the client figure, not the enforced one:
+`gip quota usage` reads only the client fields, and `quota_monitor` decides its 80%, 90% and 100% alerts on them and
+records them as `usage_at_alert`. The enforced figure is in the block message (see
+[Managing Policies with CLI](#managing-policies-with-cli)).
 
 ### Drift Alerts (Reconciliation)
 

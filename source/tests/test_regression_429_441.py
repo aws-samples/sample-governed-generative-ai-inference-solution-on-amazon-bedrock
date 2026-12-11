@@ -1,13 +1,13 @@
 """Regression tests for Windows fixes and OTEL latency.
 
-These tests verify the specific bug fixes introduced in these PRs don't
-regress, covering:
+Each test pins an earlier bug fix so that it does not regress, covering:
 - OTEL cache: empty dict is a valid cache hit (not a miss)
 - OTEL STS: 2s timeout prevents per-turn stalls
 - OTEL cache: os.replace for atomic writes (Windows compat)
 - Keyring: exact chunk boundary handling
 - Keyring: rollback on partial write failure
 - Model alias: tier resolution from full model IDs
+- OAuth: port-based lock detection for concurrent sign-in flows
 """
 
 import json

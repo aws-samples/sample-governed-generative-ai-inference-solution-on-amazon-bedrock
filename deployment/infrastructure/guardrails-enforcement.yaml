@@ -35,7 +35,7 @@ Metadata:
       PolicyRevision:
         default: "Guardrail policy revision"
       ModelIncludeList:
-        default: "Model IDs to enforce (empty = all models)"
+        default: "Foundation-model IDs to enforce (empty = every model in the account and Region)"
       KmsKeyArn:
         default: "Customer-managed KMS key ARN (optional)"
 
@@ -83,8 +83,11 @@ Parameters:
     Type: String
     Default: ''
     Description: >-
-      Optional comma-separated model IDs to enforce. Empty means enforce this guardrail on
-      every Bedrock model invocation in the account and region.
+      Optional comma-separated foundation-model IDs to enforce, for example
+      anthropic.claude-haiku-4-5-20251001-v1:0. Empty (the default) applies this guardrail to every
+      in-scope model call in this account and Region, including workloads that have nothing to do with
+      this deployment. gip deploy guardrails passes the profile's list, and passes none only when the
+      profile records guardrails_account_wide true.
 
   KmsKeyArn:
     Type: String

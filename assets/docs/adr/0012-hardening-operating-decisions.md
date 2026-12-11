@@ -43,8 +43,9 @@ every template first, a change as large and as hard to review as the one it is
 meant to prevent. Instead, a structural parity test
 (`test_auth_template_parity.py`) canonicalizes all templates and deep-compares
 resource skeletons, with an exception list that asserts expected per-provider values
-so exceptions cannot hide new drift. Evidence this is needed and sufficient: the
-review found drift already present in the templates (`bedrock-auth-google.yaml`
+so exceptions cannot hide new drift. Evidence this is needed and sufficient: when
+the options were attacked (see Context), drift turned up already present in the
+templates (`bedrock-auth-google.yaml`
 missing `bedrock:CallWithBearerToken`, `ListFoundationModels`,
 `ListInferenceProfiles`, and `application-inference-profile/*` ARNs;
 `cloudwatch:namespace` condition present in only 2 of 7 templates), while the one
@@ -77,8 +78,9 @@ argument), and erasure tooling ships with the feature, not after. The design
 principle is restated in two clauses: telemetry stays metadata-only
 unconditionally; content-bearing features are opt-in, isolated, and erasable.
 Rejected: shipping memory as an unsupported example (publishes ungoverned content
-storage while claiming a clean core); org-memory-only (concedes the 1P-parity
-point without reducing the DPIA work).
+storage while claiming a clean core); org-memory-only (gives up parity with the
+per-user memory of Anthropic's own Claude apps, such as claude.ai, without
+reducing the data protection impact assessment work).
 
 ## Decision 5 — Mantle governance parity is a design principle, not a feature
 

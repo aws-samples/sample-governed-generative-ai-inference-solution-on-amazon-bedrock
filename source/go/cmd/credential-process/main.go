@@ -1071,23 +1071,38 @@ func printQuotaWarning(qr *quota.Result) {
 	fmt.Fprintln(os.Stderr, "QUOTA WARNING")
 	fmt.Fprintln(os.Stderr, "============================================================")
 
-	if monthlyTokens, ok := usage["monthly_tokens"].(float64); ok {
-		if monthlyLimit, ok2 := usage["monthly_limit"].(float64); ok2 {
-			fmt.Fprintf(os.Stderr, "  Monthly: %s / %s tokens (%.1f%%)\n",
-				formatTokens(monthlyTokens), formatTokens(monthlyLimit), monthlyPercent)
-		}
-	}
-	if dailyTokens, ok := usage["daily_tokens"].(float64); ok {
-		if dailyLimit, ok2 := usage["daily_limit"].(float64); ok2 {
-			fmt.Fprintf(os.Stderr, "  Daily: %s / %s tokens (%.1f%%)\n",
-				formatTokens(dailyTokens), formatTokens(dailyLimit), dailyPercent)
-		}
+	for _, line := range tokenUsageLines(usage) {
+		fmt.Fprintln(os.Stderr, line)
 	}
 
 	fmt.Fprintln(os.Stderr, "============================================================")
 
 	// Show browser notification for visual feedback (invisible stderr → visible browser)
 	showQuotaBrowserNotification(qr, false)
+}
+
+// tokenUsageLines returns the "Current Usage" lines of a quota response, one per token limit that is
+// set. A cost-only policy has no token limit and the quota API reports it as 0; a line such as
+// "Monthly: 1,234 / 0 tokens" would read as a zero allowance, so such a limit gets no line.
+func tokenUsageLines(usage map[string]interface{}) []string {
+	var lines []string
+	for _, f := range []struct{ label, used, limit, percent string }{
+		{"Monthly", "monthly_tokens", "monthly_limit", "monthly_percent"},
+		{"Daily", "daily_tokens", "daily_limit", "daily_percent"},
+	} {
+		used, ok := usage[f.used].(float64)
+		if !ok {
+			continue
+		}
+		limit, ok := usage[f.limit].(float64)
+		if !ok || limit <= 0 {
+			continue
+		}
+		percent, _ := usage[f.percent].(float64)
+		lines = append(lines, fmt.Sprintf("  %s: %s / %s tokens (%.1f%%)",
+			f.label, formatTokens(used), formatTokens(limit), percent))
+	}
+	return lines
 }
 
 func formatTokens(n float64) string {
@@ -1126,21 +1141,10 @@ func printQuotaBlocked(qr *quota.Result) {
 	fmt.Fprintln(os.Stderr, "============================================================")
 	fmt.Fprintf(os.Stderr, "\n%s\n", qr.Message)
 
-	if usage != nil {
+	if lines := tokenUsageLines(usage); len(lines) > 0 {
 		fmt.Fprintln(os.Stderr, "\nCurrent Usage:")
-		if monthlyTokens, ok := usage["monthly_tokens"].(float64); ok {
-			if monthlyLimit, ok2 := usage["monthly_limit"].(float64); ok2 {
-				monthlyPercent, _ := usage["monthly_percent"].(float64)
-				fmt.Fprintf(os.Stderr, "  Monthly: %s / %s tokens (%.1f%%)\n",
-					formatTokens(monthlyTokens), formatTokens(monthlyLimit), monthlyPercent)
-			}
-		}
-		if dailyTokens, ok := usage["daily_tokens"].(float64); ok {
-			if dailyLimit, ok2 := usage["daily_limit"].(float64); ok2 {
-				dailyPercent, _ := usage["daily_percent"].(float64)
-				fmt.Fprintf(os.Stderr, "  Daily: %s / %s tokens (%.1f%%)\n",
-					formatTokens(dailyTokens), formatTokens(dailyLimit), dailyPercent)
-			}
+		for _, line := range lines {
+			fmt.Fprintln(os.Stderr, line)
 		}
 	}
 

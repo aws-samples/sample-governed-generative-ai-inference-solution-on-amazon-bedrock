@@ -99,5 +99,5 @@
     "hook_wrapper_sh": "CLAUDE_HOOK_TIMEOUT_MS (default 5000); telemetry path via CLAUDE_HOOK_TELEMETRY"
   },
   "enterprise_note": "Installed per-project these hooks run with user permissions and can be removed by the user — appropriate for evaluation and individual developers. For un-removable fleet-wide enforcement, deploy the same hooks via managed-settings.json with root-owned paths.",
-  "note": "Contributed by its author. Original source and 76-assertion test suite: https://github.com/timwukp/claude-code-on-aws-bedrock-best-practices (Apache-2.0; this copy relicensed MIT to match the repository)."
+  "note": "The author contributed this copy under MIT-0, the license of this repository, while the original source, with a 76-assertion test suite, is Apache-2.0: https://github.com/timwukp/claude-code-on-aws-bedrock-best-practices."
 }

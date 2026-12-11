@@ -14,24 +14,32 @@ The post's wizard step keeps the default budget in US dollars, but its validatio
 
 - **Cost (recommended).** `gip init` asks "How do you want to limit usage?" and offers
   "Cost-based ($ budget per user) [recommended]" first, with a default of $50 per user per month. Costs are
-  estimates from published on-demand Amazon Bedrock rates.
+  estimates from published on-demand Amazon Bedrock rates. This version asks the quota questions only after
+  **Yes** to "Enable quota monitoring?" (or "Enable quota enforcement?" with IAM Identity Center); the post's
+  walk-through keeps the default, **Yes**. Earlier versions also asked them after **No** with OIDC, and did not
+  ask them at all with IAM Identity Center.
 - **Tokens.** A raw token count, which includes cache reads.
 
-`gip quota set-user` uses cost mode when you pass `--budget` (`-b`, the same as `--monthly-cost-limit`),
-`--daily-budget` or `--daily-cost-limit`, and token mode when you pass `--monthly-limit` without any of them.
-With none of these flags it asks for a monthly budget in dollars (default 50) and uses cost mode. Its
-enforcement defaults to `alert`, so a test of the block needs `--enforcement block`. The dollar version of the
-post's command is:
+`gip quota set-user` uses cost mode when you pass a dollar flag, `--monthly-usd` or `--daily-usd` (the same as
+`--budget` or `-b` or `--monthly-cost-limit`, and `--daily-budget` or `--daily-cost-limit`), and token mode when
+you pass only token flags, `--monthly-tokens` or `--monthly-limit` (`-m`), and `--daily-tokens` or
+`--daily-limit` (`-d`). The post's flags keep working. With no limit flag at all it asks, in a terminal, for a
+monthly budget in dollars (default 50) and uses cost mode; a daily token limit with no monthly limit and no
+dollar flag is refused with a message naming the monthly flags. Its enforcement defaults to `alert`, so a test of the block needs
+`--enforcement block`. Every limit it prints names its unit, such as `Monthly limit: 1,000 tokens` or
+`Monthly budget: $1.00 (estimate)`. The dollar version of the post's command is:
 
 ```bash
-poetry run gip quota set-user <email> --budget 1 --enforcement block
+poetry run gip quota set-user <email> --monthly-usd 1 --enforcement block
 ```
 
 An enabled user policy replaces the group and default policies for that user: the quota check reads only
 the user policy. A token override on a user whose default is $50 therefore leaves that user with a token limit
 and no dollar limit, and other users keep the default. `poetry run gip quota delete user <email>` returns the user to
-the group or default policies. Both commands need `enable_finegrained_quotas: true` and `gip deploy quota`, as
-the post says. See [Cost-Based Enforcement](QUOTA_MONITORING.md#cost-based-enforcement-recommended) and
+the group or default policies. When the default policy is a dollar budget, `gip quota set-user` and
+`gip quota set-group` print a note that says so after setting a token limit, with that command. Both commands
+need `enable_finegrained_quotas: true` and `gip deploy quota`, as the post says. See
+[Cost-Based Enforcement](QUOTA_MONITORING.md#cost-based-enforcement-recommended) and
 [Policy Precedence](QUOTA_MONITORING.md#policy-precedence).
 
 ## Claude Desktop usage and per-user budgets
@@ -40,8 +48,9 @@ The post says that the quota check runs whenever credential-process issues crede
 included, and that by default only Claude Code usage counts toward the budget. Together these mean that
 Claude Desktop is checked but not counted:
 
-- credential-process asks the quota API each time it refreshes Claude Desktop's credentials, so with `block`
-  enforcement a user who is already over budget gets no new Desktop credentials at the next refresh.
+- When quotas are enabled, credential-process asks the quota API each time it refreshes Claude Desktop's
+  credentials, so with `block` enforcement a user who is already over budget gets no new Desktop credentials at
+  the next refresh.
 - Desktop usage is not added to the user's total. Desktop telemetry is aggregate-only: the collector drops
   the user identity from Desktop events
   ([How CoWork usage is counted](COWORK_3P.md#how-cowork-usage-is-counted)).
@@ -59,6 +68,10 @@ live validation has seen count and block per-user usage, and that was with Codex
 - **The Claude apps gateway**, which applies its own per-user spend limits on each request
   ([Gateway or credential-process](APPS_GATEWAY.md#gateway-or-credential-process)).
 
+This version of `gip cowork generate`, and of `gip init` when Claude Desktop support is enabled (in the wizard
+and in the summary of `--from-file`), prints this as a note, except for sign-in type `none`, which has no
+per-user budgets, and [COWORK_3P.md](COWORK_3P.md) carries it near the top.
+
 ## Region scoping and global inference profiles
 
 The post says that the Region condition applies to the Region a request is sent to, and that the role also
@@ -67,7 +80,8 @@ allows global cross-Region inference profiles. In the OIDC authentication templa
 
 - `AllowBedrockInvokeRegional` allows invocation only when `aws:RequestedRegion` is in
   `AllowedBedrockRegions`. `gip init` sets that list to the destination Regions of the inference profile you
-  choose; for a global profile, that is every commercial Region the sample lists.
+  choose; for a global profile, that is the destination Regions of the model's global profile, a long list that
+  for some models, not all, is every commercial Region the sample lists.
 - `AllowBedrockInvokeGlobal` allows the Region-less model ARN `arn:aws:bedrock:::foundation-model/anthropic.*`
   (`foundation-model/*` when `restrict_to_anthropic_models` is false) with no condition. Amazon Bedrock
   evaluates that ARN with `aws:RequestedRegion` set to `unspecified`
@@ -75,9 +89,12 @@ allows global cross-Region inference profiles. In the OIDC authentication templa
   With OpenAI models allowed, `AllowOpenAIInvokeGlobal` does the same for `openai.*`.
 
 So the Region list limits where a call is sent, not where a `global.*` profile runs it: a global profile
-called from an allowed Region can be processed in any supported commercial Region. If you need data residency,
-deny global profiles with a service control policy. The statement below is the one on that AWS page, in a
-complete policy document. It is not live-tested here; attach it to a sandbox organizational unit first.
+called from an allowed Region can be processed in any supported commercial Region. This version of `gip init`
+warns about this when you choose a global profile, in the wizard and in the summary of `--from-file`. If you
+need data residency,
+deny global profiles with a service control policy. The statement below is the one on that AWS page, with a
+statement ID (`Sid`) added, in a complete policy document. It is not live-tested here; attach it to a sandbox
+organizational unit first.
 
 ```json
 {
@@ -100,29 +117,51 @@ complete policy document. It is not live-tested here; attach it to a sandbox org
 It also blocks the generated Codex CLI configuration outside the US, which uses a global profile. The example
 the post points to is SCP-1 in the [SCP library](MULTI_ACCOUNT.md#scp-library): it pairs this deny, extended to
 application inference profiles, with a deny on Amazon Bedrock calls outside a Region list.
-[Organization-wide enforcement](DEPLOYMENT.md#organization-wide-enforcement-optional) covers Claude Code
-managed settings, which leave IAM as the boundary for models and Regions. With IAM Identity Center, the
+[Organization-wide enforcement](DEPLOYMENT.md#organization-wide-enforcement-optional) carries this policy as
+well, with its sources, next to Claude Code managed settings, which leave IAM as the boundary for models and
+Regions. With IAM Identity Center, the
 permission set's policy applies instead
 ([setup guide](providers/iam-identity-center-setup.md)).
 
 ## Guardrail scope
 
-> **Scope.** With the default empty `ModelIncludeList`, the optional guardrails stack applies its guardrail to
-> calls to every model on the `bedrock-runtime` endpoint in the account and Region, including workloads
-> unrelated to this sample.
+> **Scope.** With an empty include list (`ModelIncludeList` in the template, `guardrails_model_include_list` in
+> the profile), the optional guardrails stack applies its guardrail to calls to every model on the
+> `bedrock-runtime` endpoint in the account and Region, including workloads unrelated to this sample.
 
-The post says this too. The stack is off by default (`guardrails_enabled: false`), and
-`guardrails_model_include_list` is empty by default; only a non-empty list scopes the guardrail to models.
+The post says this too. The stack is off by default (`guardrails_enabled: false`). When you turn it on, the tool
+no longer leaves the list empty without asking. If you follow the post and set `guardrails_enabled` to true in
+the profile JSON, also set `guardrails_model_include_list`, or, for a dedicated inference account, add
+`"guardrails_account_wide": true`: without one of the two, `gip deploy guardrails` stops and names both.
 
-- Use a dedicated inference account, or list the models this deployment governs in
-  `guardrails_model_include_list`. Use foundation-model IDs such as
-  `anthropic.claude-haiku-4-5-20251001-v1:0`: the enforced configuration rejects inference profile IDs such as
-  `us.anthropic...`.
+In detail:
+
+- `gip init` proposes an include list of foundation-model IDs from the models the profile configures, after the
+  model questions, and then asks whether to apply the guardrail to every model instead. The default is No. Only
+  Yes saves an empty list, recorded as `guardrails_account_wide: true`.
+- `gip deploy guardrails`, and `gip deploy` with guardrails on, stop before any AWS call when the list is empty or
+  holds `ALL` and the profile does not record that choice. A profile saved by an earlier version with guardrails
+  on and an empty list stops there too; the message names both fixes.
+- In an answers file, `guardrails.enabled: true` without `model_include_list` takes the proposed list. Set
+  `guardrails.account_wide: true`, with no list or an empty one, for every model.
+- A direct CloudFormation deployment of `guardrails-enforcement.yaml` is unchanged: `ModelIncludeList` still
+  defaults to empty.
+
+These checks are unit-tested. [LV-20](LIVE_VALIDATION.md#lv-20-the-2026-12-release-as-an-upgrade-validate-quota-units-guardrail-scope) ran the stops, the proposal of
+`gip init --from-file` and a deployed list in one configuration (generic OIDC with a Cognito user pool, Direct STS,
+eu-central-1, Classic tier); `gip console`, the wizard's scope questions, the every-model Yes, the refusal of
+`account_wide: true` with a list, and the upgrade of a stack deployed earlier with an empty list are not
+live-tested. To list models yourself, use foundation-model IDs such as
+`anthropic.claude-haiku-4-5-20251001-v1:0`: `gip` refuses inference profile IDs such as `us.anthropic...`,
+which have a second dot ([Choosing the scope](GUARDRAILS.md#choosing-the-scope)). The proposal leaves out other models the auth stack lets users call, so add any your users
+call, or use a dedicated inference account.
+
 - With the Standard tier, any other role that invokes an in-scope model needs `bedrock:ApplyGuardrail` on
   `guardrail-profile/*`. With the empty list, that is every role in the account and Region.
 - Whether the guardrail applies to the OpenAI Responses API calls that Codex CLI makes has not been verified.
 
-See [Operating Model](GUARDRAILS.md#operating-model) and [Safeguard tier](GUARDRAILS.md#safeguard-tier).
+See [Choosing the scope](GUARDRAILS.md#choosing-the-scope), [Operating Model](GUARDRAILS.md#operating-model),
+[Safeguard tier](GUARDRAILS.md#safeguard-tier) and [ADR-0038](adr/0038-guardrail-scope-explicit-choice.md).
 
 ## Pricing for models without a rate
 
@@ -220,6 +259,28 @@ provider and Anthropic model access in Amazon Bedrock ([DEPLOYMENT_PATHS.md](DEP
 
 ## Validate the controls step by step
 
+`poetry run gip validate` checks steps 1, 3, 4 and 6 in one run on the administrator machine, with the latest
+package for the profile, and prints one `PASS`, `FAIL`, `SKIP` or `ERROR` line per control: where the control is
+enforced and the document that explains it ([CLI reference](CLI_REFERENCE.md#gip-validate)). It changes no policy,
+stack or profile setting. Like any sign-in, it refreshes the local credential cache; the allowed-model call is
+billed (one output token); and the denied-model and denied-Region probes each leave an access-denied event in
+CloudTrail.
+The command was run live in one configuration, [LV-20](LIVE_VALIDATION.md#lv-20-the-2026-12-release-as-an-upgrade-validate-quota-units-guardrail-scope) (generic
+OIDC with a Cognito user pool, Direct STS, `SessionNameBinding=email`). It is not live-tested with
+`SessionNameBinding=none` or `sub`, Cognito Identity Pool federation, IAM Identity Center or no-sign-in profiles,
+or the Claude apps gateway, nor for exit code 2 or a package that was not built, so the steps below remain the
+reference.
+
+| Step | `gip validate` control |
+|------|------------------------|
+| 1. Caller identity | Identity |
+| 2. CloudTrail | Not checked: it needs credentials that can read CloudTrail, and the event can arrive later. Allowed model makes a one-token call to the profile's selected model, not to the models the client settings pin per tier |
+| 3. A model outside the allow list | Denied model (`amazon.nova-pro-v1:0`) |
+| 4. A Region outside the allowed list | Denied Region |
+| 5. Set a low limit | Not checked: it changes a quota policy |
+| 6. Clear the cache and request new credentials | Credential cache (`--clear-cache`), and Quota block: `PASS` only when the quota API answers blocked and credential-process issues no credentials |
+| 7. Remove the test limit | Not checked: it changes a quota policy |
+
 These are the post's checks in the post's order. Each result below is what the sample is expected to print;
 your account ID and values differ. The role name in the ARNs is the authentication stack's
 `FederatedRoleName`: `BedrockCognitoFederatedRole` for a Cognito user pool, as in the post, and
@@ -289,11 +350,17 @@ Windows, the binary in step 6 is `%USERPROFILE%\gip\credential-process.exe`).
     ```
 
     Expected: `Created user quota policy for <email>` (or `Updated existing user quota policy for <email>`
-    when the user already has one), then `Monthly limit: 1.0K` and `Enforcement: block (monthly), alert (daily)`.
-    A new policy also prints a note between those two lines: token limits include cache reads.
+    when the user already has one), then `Monthly limit: 1,000 tokens` and
+    `Enforcement: block (monthly), alert (daily)`. A new policy also prints a note between those two lines:
+    token limits include cache reads. When the default policy is a dollar budget, as `gip deploy quota` creates
+    it from the wizard's defaults, a last note says that the token limit replaces that budget for `<email>`
+    only and that `gip quota delete user <email>` reverts it. Versions before this one printed
+    `Monthly limit: 1.0K` and no last note.
 
 6. Optional: run prompts in Claude Code until `poetry run gip quota usage <email>` shows usage above the limit.
-    Client usage totals update every 15 minutes. Then clear the cached credentials and request new ones:
+    Client usage totals update every 15 minutes. The command shows the client figure; with server-side metering
+    in `max` mode the block can come first, because it is decided on the higher of the client and the server
+    figure ([Shadow vs Max Mode](QUOTA_MONITORING.md#shadow-vs-max-mode)). Then clear the cached credentials and request new ones:
 
     ```bash
     ~/gip/credential-process --profile <profile> --clear-cache
@@ -320,7 +387,8 @@ Windows, the binary in step 6 is `%USERPROFILE%\gip\credential-process.exe`).
     ```
 
     With a dollar limit, the message line under the banner is
-    `Monthly spend limit exceeded: $<spent> / $1.00 (<percent>%). Contact your administrator.` The
+    `Monthly spend limit exceeded: $<spent> / $1.00 (<percent>%). Contact your administrator.`, and there is
+    no `Current Usage` section, because that section shows only token limits that are set. The
     [2026-10-28 replay](LIVE_VALIDATION.md#2026-10-27-sidecar-validation) recorded a quota block
     (`ACCESS BLOCKED - QUOTA EXCEEDED`, no credentials) and the new sign-in after `--clear-cache`; it does not
     say whether the limit was in dollars or tokens.

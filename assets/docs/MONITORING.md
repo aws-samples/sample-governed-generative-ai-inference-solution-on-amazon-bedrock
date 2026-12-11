@@ -106,6 +106,14 @@ The default target set is host-aware. Run on macOS with `--target-platform all` 
 
 End users receive the `otel-helper` binary in their install package. It starts automatically when Claude Code launches and sends metrics to CloudWatch using the same federated credentials.
 
+The package also carries the local collector (`otelcol`), which `gip package` builds with Go on the administrator machine; when that build fails, `gip package` exits with code 1 instead of reporting success, because machines on a platform whose collector is missing send no client telemetry (`--allow-missing-collector` keeps such a package; see [`package`](CLI_REFERENCE.md#package-create-distribution)). IAM Identity Center zero-binary packages are outside this check: `gip package` builds no collector for them, as before. Unit-tested; not live-tested.
+
+### Known limitation: a new user's first short session
+
+A new user's first short session can be missing from client telemetry. This was observed once, in a test deployment: the first Claude Code session after the package was installed lasted 13 seconds, and the user's collector started 2 seconds after it ended. None of that session's client telemetry arrived: a metrics query four minutes later was empty, the quota monitor's next run found no usage for the user, and later queries held only the second session, which began a few minutes later and arrived complete. The cause is read from the code, not traced at run time: installing the package does not start the collector; the telemetry headers helper (`otel-helper`) that Claude Code runs starts it in the background and does not wait for it (`ensureCollector` in `source/go/cmd/otel-helper/collector.go`), and the collector accepts telemetry only after it has fetched credentials, so a short session can finish exporting first. By the same reading, a short session that starts while no collector is running, for example after the machine restarts, could be missed too; that was not observed.
+
+Such a session can be missing from client-side metrics and from the quota usage computed from them. Server-side metering, when it is enabled, is not affected: it counts every call from the model invocation logs, and in that deployment it counted the calls of both sessions (see [Server-Side Metering](QUOTA_MONITORING.md#server-side-metering-tamper-proof-usage)). Later sessions need no action; a quota that must count every call should use server-side metering.
+
 ## Architecture (Central Collector)
 
 The following describes the Central Collector (ECS Fargate) architecture. The Sidecar Collector uses the same metric format but sends directly from the developer's machine to the CloudWatch OTLP endpoint — no ALB, ECS, or VPC required.

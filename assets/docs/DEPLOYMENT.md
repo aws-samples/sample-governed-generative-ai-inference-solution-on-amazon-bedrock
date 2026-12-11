@@ -11,7 +11,12 @@ Deploying Claude Code authentication involves four key phases: configuring your 
 ## Credential-process authentication and issuance flow
 
 At runtime, the AWS SDK follows the installed named profile into the Go
-credential-process. Local files are caches, not authorization records. With a
+credential-process. With `credential_storage: session` (the default), the
+binary also writes the credentials to `~/.aws/credentials`, and while that
+file holds the profile's keys the SDK uses them without running the binary, so
+no quota check runs then
+([Periodic Quota Re-Check](QUOTA_MONITORING.md#periodic-quota-re-check)).
+Local files are caches, not authorization records. With a
 quota endpoint configured, a successful quota response makes its usage ledger
 the enforcement record of truth: an explicit denial blocks in every mode.
 Missing tokens and API, network, or parse failures block in the default
@@ -22,6 +27,8 @@ both direct STS and legacy Cognito Identity Pool credential issuance.
 flowchart TB
     subgraph device [Developer machine trust boundary]
         SDK[AWS SDK in Claude Code<br/>or another harness]
+        FILE{"~/.aws/credentials holds the profile's keys?<br/>credential_storage: session"}
+        KEYS[SDK signs with those keys;<br/>credential-process not run]
         PROFILE["~/.aws/config named profile<br/>connection record of truth"]
         CP[Go credential-process]
         CACHE{Cached STS credentials<br/>valid for more than 30 seconds?}
@@ -40,7 +47,9 @@ flowchart TB
         COGNITO[Cognito Identity Pool - legacy<br/>GetId + GetCredentialsForIdentity]
     end
 
-    SDK --> PROFILE --> CP --> CACHE
+    SDK --> FILE
+    FILE -->|Yes| KEYS
+    FILE -->|"No, or keyring storage"| PROFILE --> CP --> CACHE
     CACHE -->|Yes| DUE
     DUE -->|No| OUT
     DUE -->|Yes| TOKEN
@@ -242,6 +251,28 @@ With the restriction in place, `/model` rejects another model, and `--model` or 
 
 The installer will detect managed settings in the package and prompt for elevated privileges. It stops if a `managed-settings.json` that it didn't write already exists, and it doesn't take over a file you merged by hand. On fleets that already deliver managed settings, add the keys from a Managed package's `gip-settings/managed-settings.json` to that policy through your existing mechanism, and distribute a **User scope** package so the installer leaves the managed file alone. In the copied keys, replace the `__CREDENTIAL_PROCESS_PATH__` and `__OTEL_HELPER_PATH__` placeholders, which the installer normally fills in, with the absolute paths of the installed binaries on your devices: `~/gip/credential-process` and `~/gip/otel-helper` on macOS and Linux, `%USERPROFILE%\gip\credential-process.exe` and `%USERPROFILE%\gip\otel-helper.cmd` on Windows, for the user who runs the installer. By default, Claude Code applies only the highest-ranked managed source (an MDM profile or the `HKLM` registry before the file), apart from a few keys such as `env`, which it merges per variable across admin sources from Claude Code v2.1.223. Put the keys in the source your fleet uses, then check `/status` on one device ([how Claude Code combines managed sources](https://code.claude.com/docs/en/managed-settings#how-claude-code-combines-managed-sources)). For MDM-managed fleets (Jamf, Intune, Group Policy), see Anthropic's [MDM templates](https://github.com/anthropics/claude-code/tree/main/examples/mdm) for alternative delivery.
 
+**Deny global cross-Region inference (optional).** The authentication templates allow model invocation in a Region only when `aws:RequestedRegion` is in `AllowedBedrockRegions`, which `gip init` sets to the destination Regions of the inference profile you choose. That condition limits which Amazon Bedrock endpoint a call is sent to, not where inference runs: a `global.*` inference profile called from an allowed Region can be processed in any supported commercial AWS Region, and `gip init` warns when you choose one. If you need data residency, choose a geographic profile, and to enforce that across an organization, attach a service control policy that denies global profiles. The statement below is the one in the AWS documentation page [Global cross-Region inference](https://docs.aws.amazon.com/bedrock/latest/userguide/global-cross-region-inference.html), with a statement ID (`Sid`) added, in a complete policy document. Its condition keys are `aws:RequestedRegion`, which Amazon Bedrock sets to `unspecified` for the global evaluation, and `bedrock:InferenceProfileArn` ([Amazon Bedrock condition keys](https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazonbedrock.html#list_bedrock-policy-keys)). It is not live-tested here: attach it to a sandbox organizational unit first.
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DenyGlobalCrossRegionInference",
+      "Effect": "Deny",
+      "Action": "bedrock:*",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": { "aws:RequestedRegion": "unspecified" },
+        "ArnLike": { "bedrock:InferenceProfileArn": "arn:aws:bedrock:*:*:inference-profile/global.*" }
+      }
+    }
+  ]
+}
+```
+
+It also blocks the generated Codex CLI configuration outside the US, which uses a global profile. [SCP-1](MULTI_ACCOUNT.md#scp-library) pairs this deny, extended to application inference profiles, with a deny on Amazon Bedrock calls outside a Region list. Unlike managed settings, a service control policy binds every client in the accounts it covers, not only Claude Code.
+
 ## Phase 4: Testing Your Deployment
 
 Before distributing to users, thoroughly test the package to ensure everything works as expected. The CLI provides a comprehensive test command that simulates exactly what end users will experience:
@@ -252,10 +283,11 @@ poetry run gip test
 
 This test runs through the complete user journey. It executes the installer in a temporary directory, configures the AWS profile, triggers the authentication flow, and verifies access to Amazon Bedrock. Watch as it opens a browser window for authentication - this is exactly what your users will see.
 
-For more thorough validation, add the `--api` flag to make actual Bedrock API calls:
+To check the access controls with real calls (the session name, an allowed model, a denied model and a denied
+Region), run `gip validate` ([CLI reference](CLI_REFERENCE.md#gip-validate)):
 
 ```bash
-poetry run gip test
+poetry run gip validate
 ```
 
 ## Phase 5: Distributing to Your Users

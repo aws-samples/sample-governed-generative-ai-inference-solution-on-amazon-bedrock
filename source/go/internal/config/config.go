@@ -122,6 +122,7 @@ type ProfileConfig struct {
 	GuardrailsContentFilterStrength string   `json:"guardrails_content_filter_strength,omitempty"`
 	GuardrailsSafeguardTier         string   `json:"guardrails_safeguard_tier,omitempty"`
 	GuardrailsModelIncludeList      []string `json:"guardrails_model_include_list,omitempty"`
+	GuardrailsAccountWide           bool     `json:"guardrails_account_wide,omitempty"` // ADR-0038: empty list = every model
 	GuardrailsKMSKeyARN             string   `json:"guardrails_kms_key_arn,omitempty"`
 
 	// Admin deployment-readiness fields. The credential helper does not consume
