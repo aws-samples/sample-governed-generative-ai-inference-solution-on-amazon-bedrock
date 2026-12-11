@@ -464,9 +464,9 @@ GUARDRAIL_PROFILES: dict[str, tuple[str, tuple[str, ...]]] = {
 GUARDRAIL_SAFEGUARD_TIERS = ("CLASSIC", "STANDARD")
 
 # The include-list ID pattern lives in models.py (ENFORCED_GUARDRAIL_MODEL_ID) so that answers-file
-# validation applies it too. A foundation-model ID also guards calls through geographic cross-Region
-# inference profiles (verified for us. with Claude Haiku 4.5); global. profiles and Application
-# Inference Profiles were not tested.
+# validation applies it too. A foundation-model ID also guards calls through cross-Region inference profiles
+# (verified for us. with Claude Haiku 4.5, and for eu. and global. with Claude Sonnet 5 in eu-central-1 with the
+# Classic tier, LIVE_VALIDATION.md LV-20); Application Inference Profiles were not tested.
 
 
 def guardrails_safeguard_tier(profile) -> str:
@@ -880,6 +880,135 @@ def guardrails_auth_grant_status(profile) -> tuple[str, str | None]:
     )
 
 
+def guardrails_proposed_include_list(profile) -> tuple[list[str], list[str]]:
+    """Propose a guardrails include list for a profile, with notes on what it leaves out. No AWS calls.
+
+    The auth stack's model policy is a pattern, not a list: anthropic.* by default, every model when
+    restrict_to_anthropic_models is false, plus openai.* with allow_openai_models. So the proposal is the
+    models this deployment configures its clients to call (compute_tracked_models: the selected model,
+    the tier defaults for its cross-Region geography and extra_models entries), plus the default
+    ChatGPT Work / Codex model when OpenAI models are admitted. Entries are foundation-model IDs, the
+    form ModelEnforcement.IncludedModels accepts (models.ENFORCED_GUARDRAIL_MODEL_ID). The profile may be
+    a Profile or any object with the same attribute names (the wizard and the answers file pass one
+    without restrict_to_anthropic_models, and the note then names both cases).
+    """
+    from governed_inference_platform.cli.utils.harness_configs import CODEX_DEFAULT_OPENAI_MODEL
+    from governed_inference_platform.models import CLAUDE_MODELS, get_effective_models, invalid_guardrail_include_ids
+
+    try:
+        catalog = get_effective_models(getattr(profile, "extra_models", None) or {})
+    except ValueError:  # an invalid overlay is reported by init and package validation
+        catalog = dict(CLAUDE_MODELS)
+    foundation_id = {p["model_id"]: m["base_model_id"] for m in catalog.values() for p in m["profiles"].values()}
+    foundation_id.update({m["base_model_id"]: m["base_model_id"] for m in catalog.values()})
+
+    proposed: list[str] = []
+    unknown: list[str] = []
+    for model_id in compute_tracked_models(profile):
+        fm_id = foundation_id.get(model_id)
+        if not fm_id or invalid_guardrail_include_ids([fm_id]):
+            unknown.append(model_id)
+        elif fm_id not in proposed:
+            proposed.append(fm_id)
+    openai = bool(getattr(profile, "allow_openai_models", False))
+    openai_unlisted = None
+    if openai and CODEX_DEFAULT_OPENAI_MODEL not in proposed:
+        # Same check as the catalog entries: an ID the IncludedModels pattern rejects would make the
+        # wizard's default fail its own validator and an answers file without a list fail validation.
+        if invalid_guardrail_include_ids([CODEX_DEFAULT_OPENAI_MODEL]):
+            openai_unlisted = CODEX_DEFAULT_OPENAI_MODEL
+        else:
+            proposed.append(CODEX_DEFAULT_OPENAI_MODEL)
+
+    restrict = getattr(profile, "restrict_to_anthropic_models", None)
+    if restrict is False:
+        allowed = "every Bedrock model (restrict_to_anthropic_models is false)"
+    elif restrict is None:
+        allowed = "every Anthropic model (every Bedrock model if restrict_to_anthropic_models is false)"
+    else:
+        allowed = "every Anthropic model"
+    if openai and restrict is not False:
+        allowed += " and every OpenAI model on bedrock-runtime"
+    notes = [
+        f"The auth stack lets this profile's users call {allowed}, not only these: a call to a model "
+        "outside the list is not guarded by this enforcement. Add any other model ID your users call."
+    ]
+    if openai:
+        notes.append(
+            "Whether the guardrail applies to the OpenAI Responses API calls that ChatGPT Work and Codex "
+            "make has not been verified (assets/docs/GUARDRAILS.md)."
+        )
+    if openai_unlisted:
+        notes.append(
+            f"Left out {openai_unlisted}, the default ChatGPT Work and Codex model: its ID has a second dot, the "
+            "documented IncludedModels pattern allows one dot in a model ID, and gip refuses it to stay within "
+            "that pattern. The Bedrock API accepted such an ID in one direct call (assets/docs/LIVE_VALIDATION.md, "
+            "LV-20). No OpenAI model ID with a second dot was tried through CloudFormation, whose early "
+            "validation refused an inference profile ID with a second dot (2026-11-07), and whether such an "
+            "entry guards the model's calls has not been tested. In gip, the only way to include it is to "
+            "apply the guardrail to every model."
+        )
+    if (getattr(profile, "cross_region_profile", None) or "") == "global":
+        notes.append(
+            "This profile uses global cross-Region inference profiles. A foundation-model entry covered calls made "
+            "through them in one run, with Claude Sonnet 5 in eu-central-1 and the Classic tier "
+            "(assets/docs/LIVE_VALIDATION.md, LV-20); it is not live-tested with the Standard tier, other source "
+            "Regions or the OpenAI models."
+        )
+    if any(
+        getattr(profile, name, None)
+        for name in ("inference_profile_opus_arn", "inference_profile_sonnet_arn", "inference_profile_haiku_arn")
+    ):
+        notes.append(
+            "Application inference profile ARNs can't go in the list: add the foundation-model ID of the "
+            "model each one wraps. Whether that entry also covers calls made through an application "
+            "inference profile has not been tested."
+        )
+    if unknown:
+        notes.append(f"Left out {', '.join(unknown)}: no foundation-model ID is known for it; add it if users call it.")
+    return proposed, notes
+
+
+def guardrails_covers_every_model(models: list[str]) -> bool:
+    """True when an include list applies the guardrail to every model: empty, or the ALL keyword."""
+    return not models or any(m.strip() == "ALL" for m in models)
+
+
+def guardrails_scope_stop(profile) -> str | None:
+    """Why the include list and the recorded account-wide choice can't deploy together, or None (ADR-0038).
+
+    An empty include list, or ALL, applies the enforced guardrail to every in-scope model call in the
+    account and in each guardrails Region, workloads outside this deployment included, so it deploys only
+    when guardrails_account_wide is true. True together with a list is refused too: the list would win,
+    and the record would say the opposite of what is deployed. Shared by guardrails_preflight and the
+    answers-file validation; the message names the profile field and the answers-file key.
+    """
+    models = [m.strip() for m in (getattr(profile, "guardrails_model_include_list", None) or []) if m.strip()]
+    account_wide = getattr(profile, "guardrails_account_wide", False)
+    if guardrails_covers_every_model(models):
+        if account_wide is True:
+            return None
+        what = "is empty" if not models else "contains ALL"
+        proposed, _notes = guardrails_proposed_include_list(profile)
+        example = f", for example: {', '.join(proposed)}" if proposed else ""
+        return (
+            f"guardrails_model_include_list {what}, which applies the guardrail to every in-scope model call "
+            "in this account, in each Region the guardrails stack deploys to, including workloads that have "
+            "nothing to do with this deployment. gip deploys that only as a recorded choice. Either list the "
+            "models to guard in guardrails_model_include_list (answers file: guardrails.model_include_list)"
+            f'{example}; or record the choice with "guardrails_account_wide": true in the profile JSON '
+            "(answers file: guardrails.account_wide: true). 'gip init' asks both questions."
+        )
+    if account_wide is True:
+        return (
+            "guardrails_account_wide is true, but guardrails_model_include_list names models, so the guardrail "
+            "would apply only to those. Empty the list to apply it to every model, or set "
+            "guardrails_account_wide to false (answers file: guardrails.model_include_list and "
+            "guardrails.account_wide)."
+        )
+    return None
+
+
 def guardrails_preflight(profile) -> tuple[bool, str | None]:
     from governed_inference_platform.models import invalid_guardrail_include_ids
 
@@ -898,10 +1027,12 @@ def guardrails_preflight(profile) -> tuple[bool, str | None]:
     rejected = invalid_guardrail_include_ids(models)
     if rejected:
         return False, (
-            f"guardrails_model_include_list has IDs Bedrock enforcement doesn't accept: {', '.join(rejected)}. "
+            "guardrails_model_include_list has IDs outside the documented IncludedModels pattern, which gip "
+            f"refuses: {', '.join(rejected)}. "
             "Use foundation-model IDs such as anthropic.claude-haiku-4-5-20251001-v1:0, not cross-Region "
-            "inference profile IDs (us.anthropic...). The foundation-model ID also covers calls through geographic "
-            "cross-Region inference profiles (verified for us. with Claude Haiku 4.5)."
+            "inference profile IDs (us.anthropic...). The foundation-model ID also covers calls through cross-Region "
+            "inference profiles (verified for us. with Claude Haiku 4.5, and for eu. and global. with Claude Sonnet 5 "
+            "(eu-central-1, Classic tier; assets/docs/LIVE_VALIDATION.md, LV-20))."
         )
     kms_key_arn = getattr(profile, "guardrails_kms_key_arn", None)
     if kms_key_arn:
@@ -910,6 +1041,13 @@ def guardrails_preflight(profile) -> tuple[bool, str | None]:
             return False, "guardrails_kms_key_arn can only be used when guardrails deploys to exactly one region."
         if f":{regions[0]}:" not in kms_key_arn:
             return False, f"guardrails_kms_key_arn must be in the guardrails region {regions[0]}."
+    # Scope last (ADR-0038): every other preflight message still shows for a profile that also lacks the choice.
+    account_wide = getattr(profile, "guardrails_account_wide", False)
+    if not isinstance(account_wide, bool):
+        return False, f"guardrails_account_wide must be true or false (got '{account_wide}')."
+    stop = guardrails_scope_stop(profile)
+    if stop:
+        return False, stop
     return True, None
 
 
@@ -3560,6 +3698,11 @@ class DeployCommand(Command):
                 # (the template defaults, so a Classic stack is unchanged).
                 if not any(p.startswith("SafeguardTier=") for p in params):
                     params += ["SafeguardTier=CLASSIC", "GuardrailProfileId="]
+                # The same holds for an empty include list (the recorded every-model choice, ADR-0038) and an
+                # unset KMS key: name their empty template defaults, or the stack keeps an older list or key.
+                for optional in ("ModelIncludeList=", "KmsKeyArn="):
+                    if not any(p.startswith(optional) for p in params):
+                        params.append(optional)
                 print_deploy_cmd(template, stack_name, params, ["CAPABILITY_IAM"])
 
         elif stack_type == "model-lifecycle":
@@ -3713,15 +3856,32 @@ class DeployCommand(Command):
                     console.print(f"• User Metrics Table: [cyan]{quota_outputs.get('QuotaTableName', 'N/A')}[/cyan]")
                     console.print(f"• Policies Table: [cyan]{quota_outputs.get('PoliciesTableName', 'N/A')}[/cyan]")
 
-                    # Show configured limits
-                    monthly_limit = getattr(profile, "monthly_token_limit", 225000000)
-                    monthly_mode = getattr(profile, "monthly_enforcement_mode", "block")
-                    daily_limit = getattr(profile, "daily_token_limit", None)
-                    daily_mode = getattr(profile, "daily_enforcement_mode", "alert")
+                    # The default policy's limits as the profile sets them. With fine-grained quota policies, gip
+                    # deploy quota creates the default policy only when none exists, so after gip quota set-default
+                    # these are not the ones in force: name the command that reads it (no AWS call here). Without
+                    # them, the quota check does not read that stored policy and gip quota set-default is refused.
+                    from rich.markup import escape
 
-                    console.print(f"• Monthly Limit: [cyan]{monthly_limit:,}[/cyan] tokens ({monthly_mode})")
-                    if daily_limit:
-                        console.print(f"• Daily Limit: [cyan]{daily_limit:,}[/cyan] tokens ({daily_mode})")
+                    from governed_inference_platform.cli.commands.quota import default_policy_limit_rows
+
+                    console.print("• Default policy, as the profile sets it:")
+                    for label, value in default_policy_limit_rows(
+                        getattr(profile, "quota_limit_type", "token"),
+                        _quota_token_limit(profile),
+                        getattr(profile, "daily_token_limit", None),
+                        getattr(profile, "monthly_cost_limit", 0),
+                        getattr(profile, "daily_cost_limit", 0),
+                    ):
+                        console.print(f"  • {label}: [cyan]{value}[/cyan]")
+                    monthly_mode = getattr(profile, "monthly_enforcement_mode", "block")
+                    daily_mode = getattr(profile, "daily_enforcement_mode", "alert")
+                    console.print(f"  • Enforcement: {monthly_mode} (monthly), {daily_mode} (daily)")
+                    if getattr(profile, "enable_finegrained_quotas", False):
+                        console.print(
+                            "  [dim]A default policy that already exists is kept by gip deploy, so the one in force can "
+                            "differ (after gip quota set-default, for example); to see it, run: gip quota list "
+                            f"--type default --profile {escape(profile.name)}[/dim]"
+                        )
 
                     # Save quota outputs to profile for test command and credential provider
                     if quota_endpoint and quota_endpoint != "N/A":

@@ -135,6 +135,12 @@ def distribution_prompt_options(config: dict):
     return choices, saved or DISTRIBUTION_DISABLED
 
 
+# The limit type `gip init` saves for a profile with quota off whose answers carry none (a new profile): the $50
+# monthly budget that Yes and Enter on every limit question would save. The token fields keep the defaults
+# _save_configuration stores, so the saved file differs from before only in these three fields.
+QUOTA_OFF_DEFAULTS = {"limit_type": "cost", "monthly_cost_limit": 50.0, "daily_cost_limit": 0.0}
+
+
 class InitCommand(Command):
     name = "init"
     description = "Interactive setup wizard for first-time deployment"
@@ -514,11 +520,99 @@ class InitCommand(Command):
                 )
             console.print(
                 "[green]✓[/green] Bedrock Guardrails enforcement will be deployed\n"
-                "[dim]  Run 'gip deploy guardrails' after init. Advanced settings such as "
-                "guardrail name, model include list, and KMS key ARN can be set in the profile JSON.[/dim]"
+                "[dim]  You choose which models it applies to after the model questions. Run 'gip deploy "
+                "guardrails' after init. Advanced settings such as guardrail name and KMS key ARN can be "
+                "set in the profile JSON.[/dim]"
             )
         else:
             console.print("[dim]Bedrock Guardrails enforcement disabled — can be enabled later via 'gip init'.[/dim]")
+        return True
+
+    def _prompt_guardrails_scope(self, config: dict) -> bool:
+        """Ask which models the enforced guardrail applies to (ADR-0038). Returns False when the user aborts.
+
+        Asked after the model questions, because the proposed include list comes from the models the
+        profile configures. Every model in the account is a separate question whose default is No, and an
+        empty list is saved only after Yes to it.
+        """
+        from governed_inference_platform.cli.commands import deploy
+        from governed_inference_platform.cli.commands.init_answers import guardrails_scope_target
+        from governed_inference_platform.models import invalid_guardrail_include_ids
+
+        console = Console()
+        guardrails = config.setdefault("guardrails", {})
+        proposed, notes = deploy.guardrails_proposed_include_list(guardrails_scope_target(config))
+
+        def parse(answer: str) -> list[str]:
+            return [m.strip() for m in answer.split(",") if m.strip()]
+
+        def validate(answer: str):
+            models = parse(answer)
+            if "ALL" in models:
+                return "ALL guards every model: leave the list empty to be asked about every model again."
+            rejected = invalid_guardrail_include_ids(models)
+            if rejected:
+                return (
+                    "Outside the documented IncludedModels pattern, which gip refuses: "
+                    f"{', '.join(rejected)}. Use foundation-model IDs such as "
+                    "anthropic.claude-haiku-4-5-20251001-v1:0, not inference profile IDs (us.anthropic...)."
+                )
+            return True
+
+        console.print("\n[bold]Guardrail Scope[/bold]")
+        console.print("The guardrail applies only to the models in its include list, in each guardrails Region.")
+        if proposed:
+            console.print("Proposed include list, from the models this profile configures:")
+            for model_id in proposed:
+                console.print(f"  • {model_id}", markup=False, highlight=False)
+        else:
+            console.print("[yellow]No include list can be proposed from this profile's models.[/yellow]")
+        for note in notes:
+            console.print(f"  {note}", style="dim", markup=False, highlight=False)
+        if guardrails.get("account_wide") is True:
+            console.print(
+                "[yellow]This profile applies the guardrail to every model today: answer Yes to keep that.[/yellow]"
+            )
+
+        saved = [m for m in (guardrails.get("model_include_list") or []) if isinstance(m, str) and m.strip()]
+        missing = [m for m in proposed if saved and m not in saved]
+        default_list = ", ".join(saved or proposed)
+        while True:
+            account_wide = questionary.confirm(
+                "Apply the guardrail to every model instead? Enforcement then covers every in-scope model call in "
+                "this account and Region, including workloads that have nothing to do with this deployment.",
+                default=False,
+            ).ask()
+            if account_wide is None:  # Ctrl-C / Esc: abort like the rest of the wizard
+                return False
+            if account_wide:
+                guardrails["model_include_list"] = []
+                guardrails["account_wide"] = True
+                console.print(
+                    "[yellow]![/yellow] The guardrail will apply to every in-scope model call in this account, in "
+                    "each guardrails Region (guardrails_account_wide: true)"
+                )
+                return True
+            if missing:
+                console.print(
+                    f"[yellow]Not in the saved list, though this profile configures them: {', '.join(missing)}[/yellow]",
+                    highlight=False,
+                )
+            answer = questionary.text(
+                "Model include list (comma-separated foundation-model IDs):",
+                default=default_list,
+                validate=validate,
+            ).ask()
+            if answer is None:
+                return False
+            models = parse(answer)
+            if models:
+                break
+            console.print("[yellow]An empty list guards every model, which needs Yes to the question above.[/yellow]")
+
+        guardrails["model_include_list"] = models
+        guardrails["account_wide"] = False
+        console.print(f"[green]✓[/green] The guardrail will apply to {len(models)} model(s) in each guardrails Region")
         return True
 
     def _gather_configuration(
@@ -1420,6 +1514,7 @@ class InitCommand(Command):
 
                     if enable_quota_monitoring:
                         console.print("\n[yellow]Configure quota limits and thresholds[/yellow]")
+                        self._prompt_quota_limits(config)
                 else:
                     console.print("\n[bold]Quota Monitoring[/bold]")
                     console.print("Track per-user token consumption, set limits, and receive alerts")
@@ -1438,205 +1533,7 @@ class InitCommand(Command):
 
                     if enable_quota_monitoring:
                         console.print("\n[yellow]Configure quota limits and thresholds[/yellow]")
-
-                    # Limit type selection
-                    limit_type = questionary.select(
-                        "How do you want to limit usage?",
-                        choices=[
-                            questionary.Choice("Cost-based ($ budget per user) [recommended]", value="cost"),
-                            questionary.Choice("Token-based (raw token count per user)", value="token"),
-                        ],
-                        default=config.get("quota", {}).get("limit_type", "cost"),
-                    ).ask()
-                    config["quota"]["limit_type"] = limit_type
-
-                    if limit_type == "cost":
-                        # Cost-based limits
-                        console.print("\n[bold]Monthly Budget[/bold]")
-                        console.print("[dim]Cost is calculated server-side from per-model Bedrock pricing rates.[/dim]")
-
-                        monthly_cost_limit_str = questionary.text(
-                            "Monthly budget per user (USD):",
-                            default=str(config.get("quota", {}).get("monthly_cost_limit", 50)),
-                            validate=lambda x: (
-                                (x.replace(".", "", 1).isdigit() and float(x) > 0) or "Must be a positive number"
-                            ),
-                        ).ask()
-                        config["quota"]["monthly_cost_limit"] = (
-                            float(monthly_cost_limit_str) if monthly_cost_limit_str else 50
-                        )
-
-                        daily_cost_limit_str = questionary.text(
-                            "Daily budget per user (USD, 0 for no daily cap):",
-                            default=str(config.get("quota", {}).get("daily_cost_limit", 0)),
-                            validate=lambda x: (
-                                (x.replace(".", "", 1).isdigit() and float(x) >= 0) or "Must be a non-negative number"
-                            ),
-                        ).ask()
-                        config["quota"]["daily_cost_limit"] = float(daily_cost_limit_str) if daily_cost_limit_str else 0
-
-                        console.print(f"  \u2192 Monthly budget: ${config['quota']['monthly_cost_limit']:.2f}/user")
-                        if config["quota"]["daily_cost_limit"] > 0:
-                            console.print(f"  \u2192 Daily cap: ${config['quota']['daily_cost_limit']:.2f}/user")
-                        console.print(
-                            "[dim]  \u26a0 Estimates use published on-demand Bedrock rates. Use AWS Cost Explorer for billing truth.[/dim]"
-                        )
-
-                        # Set token limits to 0 (disabled) when using cost mode.
-                        # No token prompts run in this branch — cost limits are
-                        # the only limits (regression: token prompts used to run
-                        # afterwards and overwrite these zeros).
-                        config["quota"]["monthly_limit"] = 0
-                        config["quota"]["daily_limit"] = 0
-                        config["quota"]["warning_threshold_80"] = 0
-                        config["quota"]["warning_threshold_90"] = 0
-                        monthly_limit = 0
-                        daily_limit = 0
-                        burst_percent = None
-
-                    else:
-                        # Token-based limits (existing behavior)
-                        config["quota"]["monthly_cost_limit"] = 0
-                        config["quota"]["daily_cost_limit"] = 0
-
-                        console.print("\n[bold]Monthly Limit[/bold]")
-                        monthly_limit_millions = questionary.text(
-                            "Monthly token limit per user (in millions):",
-                            default=str(config.get("quota", {}).get("monthly_limit_millions", 225)),
-                            validate=lambda x: x.isdigit() and int(x) > 0,
-                        ).ask()
-
-                        monthly_limit = int(monthly_limit_millions) * 1000000
-                        warning_80 = int(monthly_limit * 0.8)
-                        warning_90 = int(monthly_limit * 0.9)
-
-                        config["quota"]["monthly_limit"] = monthly_limit
-                        config["quota"]["warning_threshold_80"] = warning_80
-                        config["quota"]["warning_threshold_90"] = warning_90
-
-                        console.print(f"  → Monthly limit: {monthly_limit:,} tokens")
-                        console.print(f"  → Warning at 80%: {warning_80:,} tokens")
-                        console.print(f"  → Critical at 90%: {warning_90:,} tokens")
-
-                        # Daily limit configuration (Bill Shock Protection)
-                        console.print("\n[bold]Daily Limit (Bill Shock Protection)[/bold]")
-                        console.print("Prevent runaway usage by setting a daily limit with a burst buffer.")
-
-                        base_daily = monthly_limit / 30
-
-                        # Show burst buffer options
-                        console.print(f"\nBase daily limit (monthly ÷ 30): {int(base_daily):,} tokens")
-                        console.print("\nBurst buffer allows daily variation above the average:")
-                        console.print(f"  • [dim]5%  (strict)[/dim]   → {int(base_daily * 1.05):,}/day")
-                        console.print(f"  • [cyan]10% (default)[/cyan]  → {int(base_daily * 1.10):,}/day")
-                        console.print(f"  • [dim]25% (flexible)[/dim] → {int(base_daily * 1.25):,}/day")
-
-                        burst_buffer = questionary.text(
-                            "Burst buffer percentage (5-25%):",
-                            default=str(config.get("quota", {}).get("burst_buffer_percent", 10)),
-                            validate=lambda x: x.isdigit() and 5 <= int(x) <= 25,
-                        ).ask()
-
-                        burst_percent = int(burst_buffer)
-                        calculated_daily = int(base_daily * (1 + burst_percent / 100))
-
-                        console.print(f"  → Calculated daily limit: {calculated_daily:,} tokens")
-
-                        # Allow custom override
-                        custom_daily = questionary.text(
-                            f"Custom daily limit (Enter to accept {calculated_daily:,}):",
-                            default="",
-                            validate=lambda x: x == "" or (x.isdigit() and int(x) > 0),
-                        ).ask()
-
-                        daily_limit = int(custom_daily) if custom_daily else calculated_daily
-
-                        config["quota"]["daily_limit"] = daily_limit
-                        config["quota"]["burst_buffer_percent"] = burst_percent
-
-                        if custom_daily:
-                            console.print(f"  → Using custom daily limit: {daily_limit:,} tokens")
-
-                    # Enforcement mode configuration
-                    console.print("\n[bold]Enforcement Modes[/bold]")
-                    console.print("Choose how limits are enforced:")
-                    console.print("  • [cyan]alert[/cyan]: Send notifications but allow continued use")
-                    console.print("  • [yellow]block[/yellow]: Deny credential issuance when exceeded")
-
-                    daily_enforcement = questionary.select(
-                        "Daily limit enforcement:",
-                        choices=[
-                            questionary.Choice("alert (warn only)", value="alert"),
-                            questionary.Choice("block (deny access)", value="block"),
-                        ],
-                        default=config.get("quota", {}).get("daily_enforcement_mode", "alert"),
-                    ).ask()
-
-                    monthly_enforcement = questionary.select(
-                        "Monthly limit enforcement:",
-                        choices=[
-                            questionary.Choice("alert (warn only)", value="alert"),
-                            questionary.Choice("block (deny access)", value="block"),
-                        ],
-                        default=config.get("quota", {}).get("monthly_enforcement_mode", "block"),
-                    ).ask()
-
-                    config["quota"]["daily_enforcement_mode"] = daily_enforcement
-                    # Regression: the monthly answer was previously discarded, so
-                    # deploy always fell back to the default ("block").
-                    config["quota"]["monthly_enforcement_mode"] = monthly_enforcement
-
-                    # Quota re-check interval
-                    console.print("\n[bold]Quota Re-Check Interval[/bold]")
-                    console.print("How often to re-check quota with cached credentials:")
-                    console.print("  • 0 = check every request (strictest, ~200ms latency)")
-                    console.print("  • 30 = every 30 minutes (default, recommended)")
-                    console.print("  • 60 = every hour (minimal impact)")
-
-                    check_interval = questionary.text(
-                        "Quota check interval (minutes):",
-                        default=str(config.get("quota", {}).get("check_interval", 30)),
-                        validate=lambda x: x.isdigit() and int(x) >= 0,
-                    ).ask()
-                    config["quota"]["check_interval"] = int(check_interval)
-
-                    # Sidecar bypass detection (opt-in compliance/audit control)
-                    monitoring_mode = config.get("monitoring", {}).get("mode", "sidecar")
-                    if monitoring_mode == "sidecar":
-                        console.print("\n[bold]Sidecar Bypass Detection[/bold]")
-                        console.print("Quota usage is measured from telemetry sent by the local OTEL sidecar.")
-                        console.print("If a user stops the sidecar, their usage is not counted toward quotas.")
-                        console.print(
-                            "[dim]This opt-in detective control joins CloudTrail Bedrock activity against[/dim]"
-                        )
-                        console.print(
-                            "[dim]reported telemetry to flag users invoking Bedrock without a running sidecar.[/dim]"
-                        )
-                        enable_bypass_detection = questionary.confirm(
-                            "Enable sidecar bypass detection (CloudWatch metrics + SNS alerts)?",
-                            default=config.get("quota", {}).get("enable_bypass_detection", False),
-                        ).ask()
-                        config["quota"]["enable_bypass_detection"] = enable_bypass_detection
-                    else:
-                        # Central mode runs the collector server-side; users can't stop it.
-                        config["quota"]["enable_bypass_detection"] = False
-
-                    console.print("\n[green]✓[/green] Quota monitoring configured:")
-                    if limit_type == "cost":
-                        console.print(
-                            f"  • Monthly: ${config['quota']['monthly_cost_limit']:.2f}/user ({monthly_enforcement})"
-                        )
-                        if config["quota"]["daily_cost_limit"] > 0:
-                            console.print(
-                                f"  • Daily:   ${config['quota']['daily_cost_limit']:.2f}/user ({daily_enforcement})"
-                            )
-                    else:
-                        console.print(f"  • Monthly: {monthly_limit:,} tokens ({monthly_enforcement})")
-                        console.print(f"  • Daily:   {daily_limit:,} tokens ({daily_enforcement})")
-                        console.print(f"  • Burst buffer: {burst_percent}%")
-                    console.print(f"  • Re-check interval: {check_interval} minutes")
-                    if config["quota"].get("enable_bypass_detection"):
-                        console.print("  • Sidecar bypass detection: enabled")
+                        self._prompt_quota_limits(config)
 
                 # Server-side metering is turned on in the profile or an answers file, not
                 # here; when it is on (and quota with it), ask about adoption.
@@ -1958,7 +1855,14 @@ class InitCommand(Command):
         config["cowork_3p"]["enabled"] = enable_cowork
 
         if enable_cowork:
+            from governed_inference_platform.cli.commands.cowork import DESKTOP_QUOTA_NOTICE
+
             console.print("[green]✓[/green] Claude Desktop MDM config will be generated during packaging")
+            # gip init configures Desktop only through credential-process (the static MDM path); the Claude
+            # apps gateway is deployed separately, so the notice applies whenever Desktop is enabled here,
+            # except with sign-in type none, which has no per-user budgets.
+            if config.get("auth_type") != "none":
+                console.print(f"[yellow]Note:[/yellow] {DESKTOP_QUOTA_NOTICE}")
 
             # Preserve existing custom MDM keys; advise JSON editing for additions
             existing_extra = config.get("cowork_3p", {}).get("extra_keys", {})
@@ -2523,6 +2427,16 @@ class InitCommand(Command):
             region_profile_label = selected_profile.upper() if selected_profile != "us" else "US"
             console.print(f"\n[green]Selected:[/green] {region_profile_label} Cross-Region")
 
+            # The allow-list above is set for every profile, so a global profile always meets it.
+            if selected_profile == "global" and config["aws"]["allowed_bedrock_regions"]:
+                from governed_inference_platform.cli.commands.init_answers import GLOBAL_PROFILE_NOTICE
+
+                console.print(
+                    "[yellow]⚠ Global inference profile:[/yellow] gip init sets the Region allow-list "
+                    f"(allowed_bedrock_regions) to this profile's {len(config['aws']['allowed_bedrock_regions'])} "
+                    f"destination Regions. {GLOBAL_PROFILE_NOTICE}"
+                )
+
             # Get available source regions for this model/profile combination
             available_source_regions = get_source_regions_for_model_profile(
                 selected_model_key, selected_profile, models=effective_models
@@ -2700,7 +2614,210 @@ class InitCommand(Command):
         # the generated package. Preserves the existing list on cancel.
         config["extra_files"] = self._configure_extra_files(config.get("extra_files", []))
 
+        # Guardrail scope (ADR-0038): asked here, after the model questions, because the proposed
+        # include list comes from the models this profile configures.
+        if config.get("guardrails", {}).get("enabled") and not self._prompt_guardrails_scope(config):
+            return None
+
         return config
+
+    def _prompt_quota_limits(self, config: dict[str, Any]) -> None:
+        """Ask the quota limit questions, after Yes to quota monitoring (OIDC) or quota enforcement (IAM Identity
+        Center), and save the answers in config["quota"]."""
+        console = Console()
+
+        # Limit type selection
+        limit_type = questionary.select(
+            "How do you want to limit usage?",
+            choices=[
+                questionary.Choice("Cost-based ($ budget per user) [recommended]", value="cost"),
+                questionary.Choice("Token-based (raw token count per user)", value="token"),
+            ],
+            default=config.get("quota", {}).get("limit_type", "cost"),
+        ).ask()
+        config["quota"]["limit_type"] = limit_type
+
+        if limit_type == "cost":
+            # Cost-based limits
+            console.print("\n[bold]Monthly Budget[/bold]")
+            console.print("[dim]Cost is calculated server-side from per-model Bedrock pricing rates.[/dim]")
+
+            monthly_cost_limit_str = questionary.text(
+                "Monthly budget per user (USD):",
+                default=str(config.get("quota", {}).get("monthly_cost_limit", 50)),
+                validate=lambda x: (x.replace(".", "", 1).isdigit() and float(x) > 0) or "Must be a positive number",
+            ).ask()
+            config["quota"]["monthly_cost_limit"] = float(monthly_cost_limit_str) if monthly_cost_limit_str else 50
+
+            daily_cost_limit_str = questionary.text(
+                "Daily budget per user (USD, 0 for no daily cap):",
+                default=str(config.get("quota", {}).get("daily_cost_limit", 0)),
+                validate=lambda x: (
+                    (x.replace(".", "", 1).isdigit() and float(x) >= 0) or "Must be a non-negative number"
+                ),
+            ).ask()
+            config["quota"]["daily_cost_limit"] = float(daily_cost_limit_str) if daily_cost_limit_str else 0
+
+            console.print(f"  \u2192 Monthly budget: ${config['quota']['monthly_cost_limit']:.2f}/user")
+            if config["quota"]["daily_cost_limit"] > 0:
+                console.print(f"  \u2192 Daily cap: ${config['quota']['daily_cost_limit']:.2f}/user")
+            console.print(
+                "[dim]  \u26a0 Estimates use published on-demand Bedrock rates. Use AWS Cost Explorer for billing truth.[/dim]"
+            )
+
+            # Set token limits to 0 (disabled) when using cost mode.
+            # No token prompts run in this branch — cost limits are
+            # the only limits (regression: token prompts used to run
+            # afterwards and overwrite these zeros).
+            config["quota"]["monthly_limit"] = 0
+            config["quota"]["daily_limit"] = 0
+            config["quota"]["warning_threshold_80"] = 0
+            config["quota"]["warning_threshold_90"] = 0
+            monthly_limit = 0
+            daily_limit = 0
+            burst_percent = None
+
+        else:
+            # Token-based limits (existing behavior)
+            config["quota"]["monthly_cost_limit"] = 0
+            config["quota"]["daily_cost_limit"] = 0
+
+            console.print("\n[bold]Monthly Limit[/bold]")
+            monthly_limit_millions = questionary.text(
+                "Monthly token limit per user (in millions):",
+                default=str(config.get("quota", {}).get("monthly_limit_millions", 225)),
+                validate=lambda x: x.isdigit() and int(x) > 0,
+            ).ask()
+
+            monthly_limit = int(monthly_limit_millions) * 1000000
+            warning_80 = int(monthly_limit * 0.8)
+            warning_90 = int(monthly_limit * 0.9)
+
+            config["quota"]["monthly_limit"] = monthly_limit
+            config["quota"]["warning_threshold_80"] = warning_80
+            config["quota"]["warning_threshold_90"] = warning_90
+
+            console.print(f"  → Monthly limit: {monthly_limit:,} tokens")
+            console.print(f"  → Warning at 80%: {warning_80:,} tokens")
+            console.print(f"  → Critical at 90%: {warning_90:,} tokens")
+
+            # Daily limit configuration (Bill Shock Protection)
+            console.print("\n[bold]Daily Limit (Bill Shock Protection)[/bold]")
+            console.print("Prevent runaway usage by setting a daily limit with a burst buffer.")
+
+            base_daily = monthly_limit / 30
+
+            # Show burst buffer options
+            console.print(f"\nBase daily limit (monthly ÷ 30): {int(base_daily):,} tokens")
+            console.print("\nBurst buffer allows daily variation above the average:")
+            console.print(f"  • [dim]5%  (strict)[/dim]   → {int(base_daily * 1.05):,}/day")
+            console.print(f"  • [cyan]10% (default)[/cyan]  → {int(base_daily * 1.10):,}/day")
+            console.print(f"  • [dim]25% (flexible)[/dim] → {int(base_daily * 1.25):,}/day")
+
+            burst_buffer = questionary.text(
+                "Burst buffer percentage (5-25%):",
+                default=str(config.get("quota", {}).get("burst_buffer_percent", 10)),
+                validate=lambda x: x.isdigit() and 5 <= int(x) <= 25,
+            ).ask()
+
+            burst_percent = int(burst_buffer)
+            calculated_daily = int(base_daily * (1 + burst_percent / 100))
+
+            console.print(f"  → Calculated daily limit: {calculated_daily:,} tokens")
+
+            # Allow custom override
+            custom_daily = questionary.text(
+                f"Custom daily limit (Enter to accept {calculated_daily:,}):",
+                default="",
+                validate=lambda x: x == "" or (x.isdigit() and int(x) > 0),
+            ).ask()
+
+            daily_limit = int(custom_daily) if custom_daily else calculated_daily
+
+            config["quota"]["daily_limit"] = daily_limit
+            config["quota"]["burst_buffer_percent"] = burst_percent
+
+            if custom_daily:
+                console.print(f"  → Using custom daily limit: {daily_limit:,} tokens")
+
+        # Enforcement mode configuration
+        console.print("\n[bold]Enforcement Modes[/bold]")
+        console.print("Choose how limits are enforced:")
+        console.print("  • [cyan]alert[/cyan]: Send notifications but allow continued use")
+        console.print("  • [yellow]block[/yellow]: Deny credential issuance when exceeded")
+
+        daily_enforcement = questionary.select(
+            "Daily limit enforcement:",
+            choices=[
+                questionary.Choice("alert (warn only)", value="alert"),
+                questionary.Choice("block (deny access)", value="block"),
+            ],
+            default=config.get("quota", {}).get("daily_enforcement_mode", "alert"),
+        ).ask()
+
+        monthly_enforcement = questionary.select(
+            "Monthly limit enforcement:",
+            choices=[
+                questionary.Choice("alert (warn only)", value="alert"),
+                questionary.Choice("block (deny access)", value="block"),
+            ],
+            default=config.get("quota", {}).get("monthly_enforcement_mode", "block"),
+        ).ask()
+
+        config["quota"]["daily_enforcement_mode"] = daily_enforcement
+        # Regression: the monthly answer was previously discarded, so
+        # deploy always fell back to the default ("block").
+        config["quota"]["monthly_enforcement_mode"] = monthly_enforcement
+
+        # Quota re-check interval
+        console.print("\n[bold]Quota Re-Check Interval[/bold]")
+        console.print("How often to re-check quota with cached credentials:")
+        console.print("  • 0 = check each time credential-process runs (strictest, ~200ms latency)")
+        console.print("  • 30 = every 30 minutes (default, recommended)")
+        console.print("  • 60 = every hour (minimal impact)")
+        if config.get("auth_type") != "idc" and config.get("credential_storage", "session") == "session":
+            console.print(
+                "  [dim]It re-checks only when credential-process runs. With Session Files storage, a new[/dim]"
+            )
+            console.print("  [dim]session uses the credentials in ~/.aws/credentials without running it (see[/dim]")
+            console.print("  [dim]assets/docs/QUOTA_MONITORING.md, Periodic Quota Re-Check).[/dim]")
+
+        check_interval = questionary.text(
+            "Quota check interval (minutes):",
+            default=str(config.get("quota", {}).get("check_interval", 30)),
+            validate=lambda x: x.isdigit() and int(x) >= 0,
+        ).ask()
+        config["quota"]["check_interval"] = int(check_interval)
+
+        # Sidecar bypass detection (opt-in compliance/audit control)
+        monitoring_mode = config.get("monitoring", {}).get("mode", "sidecar")
+        if monitoring_mode == "sidecar":
+            console.print("\n[bold]Sidecar Bypass Detection[/bold]")
+            console.print("Quota usage is measured from telemetry sent by the local OTEL sidecar.")
+            console.print("If a user stops the sidecar, their usage is not counted toward quotas.")
+            console.print("[dim]This opt-in detective control joins CloudTrail Bedrock activity against[/dim]")
+            console.print("[dim]reported telemetry to flag users invoking Bedrock without a running sidecar.[/dim]")
+            enable_bypass_detection = questionary.confirm(
+                "Enable sidecar bypass detection (CloudWatch metrics + SNS alerts)?",
+                default=config.get("quota", {}).get("enable_bypass_detection", False),
+            ).ask()
+            config["quota"]["enable_bypass_detection"] = enable_bypass_detection
+        else:
+            # Central mode runs the collector server-side; users can't stop it.
+            config["quota"]["enable_bypass_detection"] = False
+
+        console.print("\n[green]✓[/green] Quota monitoring configured:")
+        if limit_type == "cost":
+            console.print(f"  • Monthly: ${config['quota']['monthly_cost_limit']:.2f}/user ({monthly_enforcement})")
+            if config["quota"]["daily_cost_limit"] > 0:
+                console.print(f"  • Daily:   ${config['quota']['daily_cost_limit']:.2f}/user ({daily_enforcement})")
+        else:
+            console.print(f"  • Monthly: {monthly_limit:,} tokens ({monthly_enforcement})")
+            console.print(f"  • Daily:   {daily_limit:,} tokens ({daily_enforcement})")
+            console.print(f"  • Burst buffer: {burst_percent}%")
+        console.print(f"  • Re-check interval: {check_interval} minutes")
+        if config["quota"].get("enable_bypass_detection"):
+            console.print("  • Sidecar bypass detection: enabled")
 
     def _configure_extra_files(self, existing: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Interactively add/edit/remove admin-defined extra files.
@@ -2896,14 +3013,20 @@ class InitCommand(Command):
 
             quota_config = config.get("quota", {})
             if quota_config.get("enabled", False):
-                monthly = quota_config.get("monthly_limit", 225000000)
-                daily = quota_config.get("daily_limit")
+                from governed_inference_platform.cli.commands.quota import default_policy_limit_rows
+
+                limits = default_policy_limit_rows(
+                    quota_config.get("limit_type", "token"),
+                    quota_config.get("monthly_limit", 225000000),
+                    quota_config.get("daily_limit"),
+                    quota_config.get("monthly_cost_limit", 0),
+                    quota_config.get("daily_cost_limit", 0),
+                )
                 monthly_mode = quota_config.get("monthly_enforcement_mode", "block")
                 daily_mode = quota_config.get("daily_enforcement_mode", "alert")
                 check_interval = quota_config.get("check_interval", 30)
-                quota_status = f"✓ Monthly: {monthly:,} ({monthly_mode})"
-                if daily:
-                    quota_status += f"\n  Daily: {daily:,} ({daily_mode})"
+                quota_status = "✓ " + "\n  ".join(f"{label}: {value}" for label, value in limits)
+                quota_status += f"\n  Enforcement: {monthly_mode} (monthly), {daily_mode} (daily)"
                 quota_status += f"\n  Re-check: {check_interval} min"
                 table.add_row("Quota Monitoring", quota_status)
             else:
@@ -3068,6 +3191,13 @@ class InitCommand(Command):
             config_data: Configuration data gathered by the wizard
             profile_name: Name of the profile to save
         """
+        # Quota off (No to monitoring or to the quota question, or no per-user identity) with no limit type in
+        # the answers, as for a new profile: record the $50 budget rather than the token type the fields below
+        # fall back to, so that a later Yes preselects it. Answers that carry a limit type keep it.
+        quota_answers = config_data.get("quota") or {}
+        if not quota_answers.get("enabled") and "limit_type" not in quota_answers:
+            config_data = {**config_data, "quota": {**quota_answers, **QUOTA_OFF_DEFAULTS}}
+
         config = Config.load()
 
         # Build monitoring_config with all monitoring settings
@@ -3201,6 +3331,7 @@ class InitCommand(Command):
             ),
             "guardrails_safeguard_tier": config_data.get("guardrails", {}).get("safeguard_tier") or "CLASSIC",
             "guardrails_model_include_list": config_data.get("guardrails", {}).get("model_include_list") or [],
+            "guardrails_account_wide": config_data.get("guardrails", {}).get("account_wide") is True,
             "guardrails_kms_key_arn": config_data.get("guardrails", {}).get("kms_key_arn") or None,
             "cowork_chat_tab_enabled": config_data.get("cowork_3p", {}).get("chat_tab_enabled", True),
             "cowork_chat_advanced_file_analysis": config_data.get("cowork_3p", {}).get(
@@ -3216,6 +3347,12 @@ class InitCommand(Command):
             "extra_files": config_data.get("extra_files", []),
             "extra_models": config_data.get("extra_models", {}),
         }
+        # Only an answers file sets fine-grained quotas (quota.enable_finegrained_quotas); the wizard has no
+        # question for it. Without the key the field keeps its value: false for a new profile, and an
+        # administrator's hand edit of an existing one.
+        finegrained = config_data.get("quota", {}).get("enable_finegrained_quotas")
+        if finegrained is not None:
+            wizard_fields["enable_finegrained_quotas"] = finegrained
 
         if existing_profile:
             # Update existing profile — preserves fields not managed by the wizard
@@ -3683,6 +3820,7 @@ class InitCommand(Command):
                 "content_filter_strength": getattr(profile, "guardrails_content_filter_strength", None) or "MEDIUM",
                 "safeguard_tier": getattr(profile, "guardrails_safeguard_tier", None) or "CLASSIC",
                 "model_include_list": getattr(profile, "guardrails_model_include_list", []) or [],
+                "account_wide": getattr(profile, "guardrails_account_wide", False) is True,
                 "kms_key_arn": getattr(profile, "guardrails_kms_key_arn", None),
             }
 

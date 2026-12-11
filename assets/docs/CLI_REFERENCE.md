@@ -14,12 +14,14 @@ This document provides a complete reference for all `gip` (Governed Inference Pl
     - [`console` - Visual Deployment Console](#console-visual-deployment-console)
     - [`deploy` - Deploy Infrastructure](#deploy-deploy-infrastructure)
     - [`test` - Test Package](#test-test-package)
+    - [`validate` - Check the Controls](#validate-check-the-controls)
     - [`package` - Create Distribution](#package-create-distribution)
     - [`builds` - List and Manage CodeBuild Builds](#builds-list-and-manage-codebuild-builds)
     - [`distribute` - Share Packages via Distribution](#distribute-share-packages-via-distribution)
     - [`status` - Check Deployment Status](#status-check-deployment-status)
     - [`cleanup` - Remove Installed Components](#cleanup-remove-installed-components)
   - [Quota Management](#quota-management)
+    - [`quota set` - Set a Policy](#quota-set-set-a-policy)
     - [`quota set-user` - Set User Quota](#quota-set-user-set-user-quota)
     - [`quota set-group` - Set Group Quota](#quota-set-group-set-group-quota)
     - [`quota set-default` - Set Default Quota](#quota-set-default-set-default-quota)
@@ -109,6 +111,7 @@ poetry run gip init [options]
   - Quota re-check interval (how often to verify quota with cached credentials)
 - When the profile has server-side metering and quota monitoring enabled, asks whether to adopt an existing invocation-logging configuration (`metering_adopt_existing_config`; default No, or the current value on a re-run; see [Adopting an existing logging configuration](QUOTA_MONITORING.md#adopting-an-existing-logging-configuration))
 - Prompts for Windows build support via AWS CodeBuild (optional)
+- When Bedrock Guardrails enforcement is enabled, asks after the model questions which models it applies to: proposes an include list of foundation-model IDs from the models the profile configures, then asks whether to apply the guardrail to every model in the account and Region instead (default No; Yes saves an empty list and `guardrails_account_wide: true`). See [Choosing the scope](GUARDRAILS.md#choosing-the-scope)
 - Saves configuration to `~/.gip/config.json`
 
 **Note:** This command only creates configuration. Use `deploy` to create AWS resources.
@@ -158,6 +161,8 @@ quota:
   daily_cost_limit: 0             # 0 = no daily cap
   monthly_enforcement_mode: block # "alert" or "block"
   daily_enforcement_mode: alert
+  # enable_finegrained_quotas: true # user, group and default policies (gip quota set-user, set-group, set-default).
+  # Leave the key out to keep the value the profile already has; false turns the policies off.
 
 metering:
   enabled: true                  # requires quota.enabled: true
@@ -176,8 +181,10 @@ tags:
 - **Collision safety.** An existing profile is only overwritten with `--force`.
 - **No secrets in the file.** Azure confidential-client secrets (`client_secret`) are rejected — they live in the OS keyring only (`credential-process --set-client-secret`). Landing-page distribution secrets must be pre-created in AWS Secrets Manager and referenced via `distribution.idp_client_secret_arn`.
 - **Auth coverage.** All three auth modes work: OIDC (default), `auth_type: idc` (requires `idc_start_url` + `idc_account_id`), and `auth_type: none`.
+- **The wizard's two notes.** The summary ends with the notes the wizard prints while it asks: that Claude Desktop usage is not counted toward per-user budgets on the credential-process path, when Claude Desktop support is enabled (the default, unless the file sets `cowork_3p.enabled: false`) and the sign-in type is not `none`; and the warning for a `global` cross-Region inference profile, with the number of Regions in `allowed_bedrock_regions`.
+- **Guardrail scope.** With `guardrails.enabled: true`, an omitted `guardrails.model_include_list` takes the list the wizard proposes, printed on the `Guardrail scope:` line with the notes the wizard prints with it (the models the auth stack also lets users call, and, where they apply, OpenAI Responses API calls, a model the list leaves out, global cross-Region profiles and application inference profiles). That list follows the installed `gip` version's model defaults, so an upgrade can change it with no change to the file; write the list into the file to pin it. An empty list or `ALL`, which applies the guardrail to every model in the account and Region, needs `guardrails.account_wide: true`, and `account_wide: true` with a list of models is an error. See [Choosing the scope](GUARDRAILS.md#choosing-the-scope).
 
-**Export round-trip.** `--export-answers` writes an answers file that reproduces the profile exactly when re-imported:
+**Export round-trip.** `--export-answers` writes an answers file from a saved profile. Only settings that have an answers key are in it. Profile fields without one are not: `quota_fail_mode`, `restrict_to_anthropic_models`, `federated_role_arn`, `include_coauthored_by`, `okta_auth_server` and `data_retention_days` are examples. When the file is imported over the existing profile with `--force`, those fields keep their values. When it is imported as a new profile (another machine, a pipeline, another profile name), they take their defaults, so compare the new profile JSON with the old one before the next `gip deploy`.
 
 ```bash
 # Move a wizard-created profile under GitOps management
@@ -250,7 +257,11 @@ poetry run gip deploy [stack] [options]
 - Refuses `metering_mode: max` when metering cannot attribute usage to a user (Direct STS without `session_name_binding: email`, Cognito identity pool, or no auth), before any CloudFormation call; prints a notice in `shadow` mode. For OIDC in `max` mode, a run that deploys `quota` or `metering` without `auth` (`--dry-run` and `--show-commands` included) also reads the deployed auth stack and refuses unless its `SessionNameBinding` is `email` and its `FederationType` is `direct`, or when it can't read the stack or the stack's status doesn't end in `_COMPLETE`
 - For IAM Identity Center, prints the one-time step that attaches the stack's Bedrock access policy to the permission set
 - Deploys monitoring infrastructure (if enabled)
-- Shows stack outputs including authentication resource identifiers
+- Shows stack outputs including authentication resource identifiers. With quota monitoring enabled, it lists the
+  default policy's limits and enforcement as the profile sets them, under `Default policy, as the profile sets
+  it:`. `gip deploy quota` creates the default policy only when none exists, so with fine-grained quota policies
+  (`enable_finegrained_quotas: true`) a line under them says the one in force can differ, for example after
+  `gip quota set-default`, and names `gip quota list --type default --profile <name>` to see it
 
 **Stacks deployed:**
 
@@ -260,7 +271,7 @@ poetry run gip deploy [stack] [options]
 4. **dashboard** - CloudWatch dashboard for usage metrics (optional)
 5. **analytics** - Kinesis Firehose and Athena SQL query pipeline (central mode only, optional)
 6. **quota** - Per-user token quota monitoring and alerts (optional, requires dashboard)
-7. **guardrails** - Account-level Bedrock Guardrails enforcement in each configured Bedrock region (optional)
+7. **guardrails** - Account-level Bedrock Guardrails enforcement in each configured Bedrock region (optional). Stops before any AWS call unless the profile lists the models to guard in `guardrails_model_include_list` or records `guardrails_account_wide: true` for every model
 8. **codebuild** - AWS CodeBuild for Windows binary builds (optional, only if enabled during init)
 
 > **Note**: In sidecar monitoring mode, the auth and dashboard stacks are deployed. The networking, monitoring, and analytics stacks are skipped because the OpenTelemetry collector runs locally on each developer's machine. Both modes include the same PromQL CloudWatch dashboard with full metric analytics.
@@ -360,6 +371,126 @@ poetry run gip test --quota-api https://my-api.execute-api.us-east-1.amazonaws.c
 
 **Note:** API tests run by default and make actual calls to Bedrock (minimal cost ~$0.001).
 
+<a id="gip-validate"></a>
+
+### `validate` - Check the Controls
+
+Checks, in one run, the controls that [Validate the controls step by step](BLOG_COMPANION.md#validate-the-controls-step-by-step)
+checks by hand. Like `gip test`, it uses the latest package for the profile in `dist/{profile}/{timestamp}/`; it
+gets credentials from that package's credential-process binary, so a browser window may open to sign in.
+
+```bash
+poetry run gip validate [options]
+```
+
+**Options:**
+
+- `--profile, -p <name>` - Profile to validate (defaults to active profile)
+- `--quota` - Also ask the quota API whether this user is blocked (`GET /check`)
+- `--clear-cache` - First clear the profile's cached credentials, so this run signs in again
+- `--json` - Machine-readable JSON output (for CI)
+
+**Controls:**
+
+| Control | Call | PASS when | Enforced by |
+|---------|------|-----------|-------------|
+| Identity | `sts:GetCallerIdentity`, then `sts:AssumeRoleWithWebIdentity` twice with the user's ID token: with the bound claim as session name, and with `gip-validate-probe` | the session is on the profile's role and account, its name is the claim that `session_name_binding` names (`email` or `sub`), and STS refuses the ID token with the other session name (`AccessDenied`) | the role's trust policy, whose `sts:RoleSessionName` condition binds the name (`SessionNameBinding=email` or `sub`) |
+| Allowed model | Converse with `maxTokens` 1 to `selected_model` in `selected_source_region` | the call succeeds | `BedrockAccessPolicy` (`AllowBedrockInvokeRegional`, `AllowBedrockInvokeGlobal`) |
+| Denied model | Converse with `maxTokens` 1 to `amazon.nova-pro-v1:0` in an allowed Region | IAM returns `AccessDeniedException` | `BedrockAccessPolicy` with `RestrictToAnthropicModels=true`, and `AllowOpenAIModels=true` when the profile allows OpenAI models; the line names the same policy whether or not credentials were issued |
+| Denied Region | Converse with `maxTokens` 1 to a Claude inference profile, in a Region outside `allowed_bedrock_regions` that is a source Region of that profile and is enabled by default in every account (opt-in Regions are never called) | IAM returns `AccessDeniedException` | the `aws:RequestedRegion` condition of `AllowBedrockInvokeRegional` |
+| Quota block | with `--quota`, `GET <quota API>/check` with the ID token; in every run, what credential-process does when asked for credentials | a block is seen in this run: the API's answer (or, without `--quota`, the message credential-process prints from it) is over a blocking limit, and credential-process issues no credentials | the quota check in credential-process |
+| Credential cache (`--clear-cache`) | `credential-process --clear-cache`, before the other checks | the binary exits 0 | credential-process's local cache |
+
+When AWS's denial message names a service control policy, the Denied model or Denied Region line is `PASS` and
+names that instead of the policy in the table: "a service control policy, by AWS's message; whether the role's
+identity policy also denies it is not shown". For any other denial the line names the policy in the table and
+its detail carries the reason from AWS's message. The command does not read that reason, so if it names
+another kind of policy, the line still names the policy in the table.
+
+The Allowed model line calls the profile's `selected_model`, and its detail names that model. It does not call
+the models that the client settings from `gip package` can pin per tier. When those settings carry a default
+model (in managed settings, only with `lock_default_model`), they set `ANTHROPIC_MODEL` to the tier's alias (for
+example `sonnet`) and `ANTHROPIC_DEFAULT_SONNET_MODEL`, `ANTHROPIC_DEFAULT_OPUS_MODEL` and
+`ANTHROPIC_DEFAULT_HAIKU_MODEL` to the tier defaults for the profile's cross-Region geography (or to an
+application inference profile), which can differ from `selected_model`; when they carry none, Claude Code uses
+its built-in Amazon Bedrock defaults. So a `PASS` does not show that the model a client calls is allowed. In the
+run recorded as
+[LV-20](LIVE_VALIDATION.md#lv-20-the-2026-12-release-as-an-upgrade-validate-quota-units-guardrail-scope), the
+selected model was Claude Sonnet 4.5 and the settings pinned Claude Sonnet 5 for the Sonnet tier.
+
+Each line reads `PASS`, `FAIL`, `SKIP` (not checked, with the reason) or `ERROR` (could not be decided), then the
+enforcement point and a link to the document that explains it, and a summary follows. A call to the denied model
+or Region that succeeds is `FAIL`, and its one output token is billed. If STS accepts the ID token with the other
+session name, Identity is `FAIL`; the credentials of that answer are discarded unread. Throttling, a network error,
+or an `AccessDeniedException` without IAM's "is not authorized to perform" message is `ERROR`, never `PASS`.
+
+A control is `SKIP` in these cases:
+
+- Identity, with Cognito Identity Pool federation (Amazon Cognito names the session), or with
+  `session_name_binding: none` once the session is on the profile's role and account (another role or account is
+  `FAIL`): the line gives the session name, but credential-process chooses it and the trust policy accepts any,
+  so nothing enforces it
+- Denied model, when `restrict_to_anthropic_models` is false
+- Denied Region, when every Region that is enabled by default and has a Claude inference profile in the model
+  catalog is in the allowed list (as with an empty list or the templates' default list)
+- Quota block, when there is no block to see: quota monitoring is not enabled, `--quota` was not given and
+  credentials were issued, or the API answers that the user is allowed (no policy applies, the user is within
+  quota or unblocked, or the monthly enforcement is `alert`). The line gives the API's answer and says how to see
+  a block (steps 5 and 6). It is `FAIL` when the API answers blocked but credential-process issues credentials
+  after `--clear-cache`, and `ERROR` when it issues credentials without `--clear-cache` (they may be cached ones).
+  When the user is blocked, the controls that need credentials are `SKIP`, with that reason
+- Every control, on an IAM Identity Center profile or one without sign-in (`auth_type: none`)
+
+On a profile that deploys the Claude apps gateway, an extra `Claude apps gateway` line is `SKIP`: the command
+checks the credential-process path only.
+
+The expectations come from the profile and the credentials from the package. If the package's federation type,
+federated role or session-name binding differs from the profile's, every control line is `ERROR` and nothing is
+called:
+run `gip package` again.
+
+With Cognito Identity Pool federation the role is not compared with the profile: the profile records no identity
+pool ID, so the command cannot tell a package built for another deployment. On that path the Allowed model,
+Denied model and Denied Region lines name the role the calls ran on (from `sts:GetCallerIdentity`), and a `PASS`
+holds for that role; check that it is this deployment's role.
+
+**Exit codes:** `0` = no control failed or was undecided and at least one passed, `1` = a control failed (or no
+profile or package was found), `2` = nothing failed, but a control could not be decided or none was checked.
+
+The command changes no policy, stack or profile setting. A run does leave these behind:
+
+- Like any sign-in, it refreshes the profile's local credential cache; `--clear-cache` clears that cache first.
+  With `credential_storage: session` (the default), the cache includes the profile's section of
+  `~/.aws/credentials` on the machine that runs the command: the session credentials of the user who signed in,
+  until they expire. `credential-process --profile <profile> --clear-cache` removes them.
+- The allowed-model call is billed: a one-word prompt and one output token.
+- The denied-model and denied-Region probes each leave an access-denied `Converse` event in CloudTrail, in the
+  Region the probe called. The identity check's first `AssumeRoleWithWebIdentity` call is logged as accepted; the
+  session it issues is discarded and expires after 15 minutes. In the
+  [LV-20](LIVE_VALIDATION.md#lv-20-the-2026-12-release-as-an-upgrade-validate-quota-units-guardrail-scope) re-run, the
+  account's CloudTrail event history showed these events two hours later, and no event for the identity check's
+  refused call with the other session name.
+
+`gip test` is unchanged. The command is built and unit-tested, and was run live in one configuration,
+[LV-20](LIVE_VALIDATION.md#lv-20-the-2026-12-release-as-an-upgrade-validate-quota-units-guardrail-scope): generic OIDC with a Cognito user pool, Direct STS,
+`SessionNameBinding=email`, fine-grained quota in cost mode with metering `max`, eu-central-1; plain, `--quota`,
+`--json` and `--clear-cache`. Not live-tested: `SessionNameBinding=none` and `sub`, Cognito Identity Pool
+federation, IAM Identity Center and no-sign-in profiles, the Claude apps gateway line, exit code 2, and the
+`ERROR` line for a package that was not built. The command prints the same for every profile: "This command was run live in one configuration (generic
+OIDC sign-in, Direct STS, SessionNameBinding=email): LV-20 in assets/docs/LIVE_VALIDATION.md lists what that run
+covered; other configurations are not live-tested." With `--json`, the `note` field carries that sentence from
+"run live" on.
+
+**Examples:**
+
+```bash
+# Check identity, the allowed model, the denied model and the denied Region
+poetry run gip validate
+
+# Also clear the cache first and ask the quota API, as in step 6
+poetry run gip validate --quota --clear-cache
+```
+
 ### `package` - Create Distribution
 
 Creates a distribution package for end users.
@@ -387,9 +518,12 @@ poetry run gip package [options]
 - `--harnesses <names>` - Generate configs for selected coding harnesses
 - `--skip-validation` - Skip configuration validation checks
 - `--prepare-offline` - Prepare an offline binary and Go-module-cache bundle
+- `--allow-missing-collector` - Sidecar monitoring only: finish with exit code `0` when the OTEL Collector sidecar cannot be built (see Exit codes below)
 - `--status <id|latest>` - Deprecated status lookup; use `gip builds`
 
 Package upload is a separate command: `gip distribute --expires-hours <hours>`.
+
+**Exit codes:** `0` = the package was created, `1` = packaging failed. For a profile with `monitoring_mode: sidecar`, a collector (`otelcol`) that cannot be built is a failure: the command still writes the rest of the package, prints no success line, and ends with exit code `1` and a message, because machines on a platform without the collector send no client telemetry. When the collector builds for some target platforms and not for others, the message names both, and the collectors that built stay in the package. The message gives three ways forward: fix the build and run `gip package` again (it needs a Go toolchain, and it downloads the collector builder from GitHub and Go modules from the sources that `GOPROXY` names; without that access, use the offline bundle under **Offline Packaging** below), switch the profile to central monitoring, or run again with `--allow-missing-collector`. That option keeps the earlier result: a warning that names the option, the success line, and exit code `0`. Central-mode and IAM Identity Center zero-binary packages build no collector and are unaffected. Unit-tested; not live-tested.
 
 **What it does:**
 
@@ -828,13 +962,27 @@ poetry run gip cowork generate --profile Production
 
 CoWork 3P configs are also auto-generated during `gip package` when enabled via `gip init`. Both paths use the same shared configuration logic to ensure identical output.
 
+**Per-user budgets:** `gip cowork generate` prints a note, as `gip init` does when Claude Desktop support is enabled, except for sign-in type `none`, which has no per-user budgets: on this credential-process path, Claude Desktop usage is not counted toward per-user budgets. When quotas are enabled, the quota is checked when Desktop's credentials are refreshed, but Desktop usage is not added to the user's total. Server-side metering in `max` mode, with Direct STS federation and `SessionNameBinding=email`, and the Claude apps gateway can count it per user (not live-tested with Claude Desktop for either). See [How CoWork usage is counted](COWORK_3P.md#how-cowork-usage-is-counted).
+
 See [CoWork 3P Guide](COWORK_3P.md) for detailed setup and deployment instructions.
 
 ## Quota Management
 
-Commands for managing per-user and group token quotas. Requires quota monitoring to be enabled during `init`.
+Commands for managing per-user and group quotas, as a budget in US dollars or as a token count. Requires quota monitoring to be enabled during `init`.
 
 For detailed architecture and configuration, see [QUOTA_MONITORING.md](QUOTA_MONITORING.md).
+
+### `quota set` - Set a Policy
+
+One command for a user, a group or the default policy; it passes its options to `set-user`, `set-group` or `set-default`.
+
+```bash
+poetry run gip quota set <email> [options]
+poetry run gip quota set --group <group> [options]
+poetry run gip quota set --default [options]
+```
+
+**Options:** `--group, -g`, `--default`, and the options of `set-user`.
 
 ### `quota set-user` - Set User Quota
 
@@ -848,14 +996,30 @@ poetry run gip quota set-user <email> [options]
 - `<email>` - User's email address
 
 **Options:**
-- `--monthly-limit, -m <tokens>` - Monthly token limit (supports K, M, B suffixes: 10M = 10,000,000)
-- `--daily-limit, -d <tokens>` - Daily token limit (optional)
-- `--enforcement, -e <mode>` - Enforcement mode: `alert` (monitor only) or `block` (deny access)
+- `--monthly-usd <dollars>` - Monthly budget in US dollars, compared with estimated cost. Same as `--budget`, `-b` and `--monthly-cost-limit`
+- `--daily-usd <dollars>` - Daily budget in US dollars. Same as `--daily-budget` and `--daily-cost-limit`
+- `--monthly-tokens <tokens>` - Monthly token limit (supports K, M, B suffixes: 10M = 10,000,000). Same as `--monthly-limit` and `-m`
+- `--daily-tokens <tokens>` - Daily token limit. Given without a monthly token limit and without a dollar flag, it is refused. Same as `--daily-limit` and `-d`
+- `--enforcement, -e <mode>` - Monthly enforcement mode: `alert` (default, monitor only) or `block` (deny access)
+- `--daily-enforcement <mode>` - Daily enforcement mode: `alert` (default) or `block`
 - `--disabled` - Create policy in disabled state
-- `--profile, -p <name>` - Configuration profile
+- `--profile <name>` - Configuration profile
 
-**Example:**
+A dollar flag selects cost mode, and token flags alone select token mode. Give one flag per limit: a unit-named flag together with its older name is refused. With no limit flag, in a terminal, the command asks for a monthly budget in dollars; without a terminal it stops and names the flags.
+
+**Output:** every limit carries its unit, tokens as `1,000 tokens` and dollars as `$50.00 (estimate)`:
+
+```text
+Created user quota policy for alice@example.com
+  Monthly budget: $50.00 (estimate)
+  Enforcement: block (monthly), alert (daily)
+```
+
+After a token limit for a user or group while the default policy is a dollar budget, a note says that the token limit replaces that budget for them only, with the command that reverts it (`gip quota delete user <email>` or `gip quota delete group <name>`, followed by `--profile <name>` when you gave one).
+
+**Examples:**
 ```bash
+poetry run gip quota set-user alice@example.com --monthly-usd 50 -e block
 poetry run gip quota set-user alice@example.com -m 5M -e block
 ```
 
@@ -873,8 +1037,9 @@ poetry run gip quota set-group <group> [options]
 **Options:**
 - Same as `set-user`
 
-**Example:**
+**Examples:**
 ```bash
+poetry run gip quota set-group engineering --monthly-usd 200 --daily-usd 20 -e alert
 poetry run gip quota set-group engineering -m 20M -d 1M -e alert
 ```
 
@@ -889,14 +1054,15 @@ poetry run gip quota set-default [options]
 **Options:**
 - Same as `set-user`
 
-**Example:**
+**Examples:**
 ```bash
+poetry run gip quota set-default --monthly-usd 50 -e block
 poetry run gip quota set-default -m 225M -e alert
 ```
 
 ### `quota list` - List Policies
 
-Lists all quota policies.
+Lists all quota policies, with each policy's monthly and daily limits in their units.
 
 ```bash
 poetry run gip quota list [options]
@@ -904,7 +1070,7 @@ poetry run gip quota list [options]
 
 **Options:**
 - `--type <type>` - Filter by type: `user`, `group`, or `default`
-- `--profile, -p <name>` - Configuration profile
+- `--profile <name>` - Configuration profile
 
 ### `quota delete` - Delete Policy
 
@@ -919,7 +1085,8 @@ poetry run gip quota delete <type> <identifier> [options]
 - `<identifier>` - Email (for user), group name, or "default"
 
 **Options:**
-- `--profile, -p <name>` - Configuration profile
+- `--force, -f` - Skip the confirmation prompt
+- `--profile <name>` - Configuration profile
 
 **Example:**
 ```bash
@@ -928,7 +1095,7 @@ poetry run gip quota delete user alice@example.com
 
 ### `quota show` - Show Effective Quota
 
-Shows the effective quota policy for a user (resolves user > group > default precedence).
+Shows the effective quota policy for a user (resolves user > group > default precedence): each limit in its unit, and for a token limit its 80% and 90% warning levels.
 
 ```bash
 poetry run gip quota show <email> [options]
@@ -938,11 +1105,21 @@ poetry run gip quota show <email> [options]
 - `<email>` - User's email address
 
 **Options:**
-- `--profile, -p <name>` - Configuration profile
+- `--profile <name>` - Configuration profile
+- `--groups, -g <list>` - Comma-separated groups of the user. Group policies are looked up only for the groups given here; without it the command resolves the user's own policy, then the default policy
 
 ### `quota usage` - Show Usage
 
-Shows current usage against quota limits for a user.
+Shows current usage against quota limits for a user. Dollar amounts are estimates; a policy with no token limit shows `none` as its token limit.
+
+It shows the figures that client telemetry reports (the user's month row without its `server_*` fields). With
+server-side metering in `max` mode, the quota check decides on the higher of those and the server figures, so a
+user can be blocked while this command shows less than the limit: in the run recorded as
+[LV-20](LIVE_VALIDATION.md#lv-20-the-2026-12-release-as-an-upgrade-validate-quota-units-guardrail-scope), 2,937%
+for a block at 11,077%, and $0.00 for a block at 221% for a user with no client telemetry. The enforced figure is
+in the block message, which credential-process prints and `gip validate --quota` repeats on its Quota block line,
+for a user over a blocking limit. The quota monitor's alerts use the client figure too
+([Shadow vs Max Mode](QUOTA_MONITORING.md#shadow-vs-max-mode)).
 
 ```bash
 poetry run gip quota usage <email> [options]
@@ -952,7 +1129,8 @@ poetry run gip quota usage <email> [options]
 - `<email>` - User's email address
 
 **Options:**
-- `--profile, -p <name>` - Configuration profile
+- `--profile <name>` - Configuration profile
+- `--groups, -g <list>` - Comma-separated groups of the user. Group policies are looked up only for the groups given here; without it the command resolves the user's own policy, then the default policy
 
 ### `quota unblock` - Unblock User
 
@@ -968,7 +1146,7 @@ poetry run gip quota unblock <email> [options]
 **Options:**
 - `--duration <time>` - Duration: `24h`, `7d`, `until-reset`, or custom (e.g., `48h`, `3d`)
 - `--reason <text>` - Reason for unblock (for audit trail)
-- `--profile, -p <name>` - Configuration profile
+- `--profile <name>` - Configuration profile
 
 **Example:**
 ```bash
@@ -1070,12 +1248,13 @@ poetry run gip quota import all-policies.csv --type user --update
 poetry run gip quota import users.csv --auto-daily --burst 15
 ```
 
-**Output example:**
-```
-✓ Created: alice@example.com (user) - 300M
-✓ Created: bob@example.com (user) - 200M
+**Output example:** each created or updated policy is shown with its monthly token limit, if it has one, abbreviated
+and rounded to one decimal (a dollar budget is not shown here; `gip quota list` shows every limit in full):
+```text
+✓ Created: alice@example.com (user) - monthly limit 300M tokens
+✓ Created: bob@example.com (user) - monthly limit 200M tokens
 ⚠ Skipped: engineering (group) - already exists
-✓ Updated: ml-team (group) - 1B
+✓ Updated: ml-team (group) - monthly limit 1B tokens
 
 Import Summary
   Created: 2

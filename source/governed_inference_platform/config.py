@@ -168,7 +168,11 @@ class Profile:
     # CLASSIC | STANDARD. STANDARD uses cross-Region guardrail inference: prompts and responses
     # can be evaluated in other Regions of the guardrail profile's geography.
     guardrails_safeguard_tier: str = "CLASSIC"
-    guardrails_model_include_list: list[str] = field(default_factory=list)  # Empty = enforce all models in the region
+    # Foundation-model IDs the enforced guardrail applies to. An empty list (or ALL) applies it to every
+    # in-scope model call in the account and Region, which `gip deploy guardrails` accepts only when
+    # guardrails_account_wide records that choice (ADR-0038). The template's own default stays empty.
+    guardrails_model_include_list: list[str] = field(default_factory=list)
+    guardrails_account_wide: bool = False  # True only after an explicit choice to guard every model
     guardrails_kms_key_arn: str | None = None
 
     # Monitoring endpoint (saved from deploy, avoids re-reading CloudFormation outputs)
@@ -474,6 +478,7 @@ class Profile:
             )
             data.setdefault("guardrails_safeguard_tier", guardrails.get("safeguard_tier") or "CLASSIC")
             data.setdefault("guardrails_model_include_list", guardrails.get("model_include_list") or [])
+            data.setdefault("guardrails_account_wide", guardrails.get("account_wide", False))
             data.setdefault("guardrails_kms_key_arn", guardrails.get("kms_key_arn") or None)
 
         # Set default cross-region profile if not present

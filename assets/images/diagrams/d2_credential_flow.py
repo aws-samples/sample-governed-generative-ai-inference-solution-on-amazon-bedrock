@@ -44,7 +44,8 @@ def build(svg_dir, png_dir=None):
            ["Bedrock-scoped.", "Allows (default): Anthropic", "models in allowed Regions;", "PutMetricData with monitoring.",
             "Denies bedrock-mantle:*"])
     d.node("bedrock", "Arch_Amazon-Bedrock_48", C2, (YI + YR) / 2, "Amazon Bedrock",
-           ["Claude models. Cross-Region", "inference may process in other", "Regions of the geography"], pos="right")
+           ["Claude models. Cross-Region", "inference may process in other", "Regions of the geography or, for a",
+            "Global profile, in any supported", "commercial Region"], pos="right")
 
     d.edge([(AX, 136), (AX, 228)], ["requests", "Bedrock access"], side="left", at=194, badge=(1, 0), badge_at=153)
     d.edge([(AX, 292), (AX, 360)], ["credential", "request / response"], both=True, side="left")

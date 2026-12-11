@@ -113,7 +113,7 @@ poetry run gip deploy
 This will:
 - Deploy the quota monitoring stack when quota enforcement is enabled (skipped when it is not)
 - Deploy the Bedrock access policy, `<identity_pool_name>-BedrockAccessPolicy` (the stack creates no IAM role: users call Bedrock with their permission set's credentials)
-- Deploy monitoring and dashboard stacks (if enabled)
+- Deploy the dashboard stack when monitoring is enabled, and the monitoring (collector) stack too in central monitoring mode only
 
 ### 6. Attach the Bedrock access policy to the permission set
 

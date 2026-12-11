@@ -381,6 +381,82 @@ def _model_lock_allowlist(env: dict[str, str]) -> list[str]:
     return list(dict.fromkeys(entry for entry in entries if entry))
 
 
+def _packages_sidecar_collector(profile, is_idc_zero_binary: bool) -> bool:
+    """True when the package ships the local OTEL Collector: sidecar monitoring, except IDC zero-binary mode."""
+    return (
+        not is_idc_zero_binary
+        and profile.monitoring_enabled
+        and getattr(profile, "monitoring_mode", "central") == "sidecar"
+    )
+
+
+class _CollectorBuildIncomplete(RuntimeError):
+    """The sidecar collector could not be built for one or more target platforms (``built`` may be empty)."""
+
+    def __init__(self, built: list[str], missing: list[str], errors: list[str]):
+        super().__init__("collector build failed for " + "; ".join(errors))
+        self.built = built  # "<goos>/<goarch> (<binary>)" of each collector in the package
+        self.missing = missing  # the same for each target that has none
+
+
+def _collector_failure(error: Exception, allow_missing: bool, console: Console) -> tuple[list[str], list[str]] | None:
+    """Report a sidecar collector build that raised.
+
+    Returns the (built, missing) targets when the command must end with exit code 1, or None when
+    --allow-missing-collector lets it finish as before.
+    """
+    built, missing = (error.built, error.missing) if isinstance(error, _CollectorBuildIncomplete) else ([], [])
+    if not allow_missing:
+        console.print(f"[red]Could not build OTEL Collector sidecar: {error}[/red]")
+        return built, missing
+    console.print(f"[yellow]Warning: Could not build OTEL Collector sidecar: {error}[/yellow]")
+    if built:
+        console.print(
+            f"[dim]Machines on {', '.join(missing)} will send no client telemetry until the collector is built for "
+            f"them; the package has it for {', '.join(built)}. Continuing because --allow-missing-collector was "
+            "given.[/dim]"
+        )
+    else:
+        console.print(
+            "[dim]Sidecar telemetry will not work until the collector is built. "
+            "Continuing because --allow-missing-collector was given.[/dim]"
+        )
+    return None
+
+
+def _print_missing_collector(console: Console, built: list[str], missing: list[str]) -> None:
+    """End a sidecar package build whose collector could not be built: what is missing, and the ways forward.
+
+    ``built`` and ``missing`` name the targets of a partial build; with no ``built`` target no machine gets a collector.
+    """
+    if built:
+        console.print(
+            f"\n[red]✗ The package was written without the sidecar collector (otelcol) for {', '.join(missing)}.[/red] "
+            "Machines installed from it on those platforms will send no client telemetry. The collector was built "
+            f"for {', '.join(built)}, and machines on those platforms get it."
+        )
+    else:
+        console.print(
+            "\n[red]✗ The package was written without the sidecar collector (otelcol).[/red] "
+            "Machines installed from it will send no client telemetry."
+        )
+    console.print("Do one of the following:")
+    console.print(
+        "  1. Fix the build and run [cyan]gip package[/cyan] again. The collector build needs a Go toolchain on "
+        "this machine, and it downloads the collector builder (OCB) from GitHub and Go modules from the "
+        "sources that GOPROXY names. On a machine without that access, use the offline bundle: run "
+        "[cyan]gip package --prepare-offline[/cyan] on a connected machine (see Offline Packaging in "
+        "assets/docs/CLI_REFERENCE.md)."
+    )
+    console.print(
+        "  2. Switch the profile to central monitoring: run [cyan]gip init[/cyan] and choose central (or set "
+        "monitoring.mode: central in the answers file of gip init --from-file), then [cyan]gip deploy[/cyan]."
+    )
+    console.print(
+        "  3. Run [cyan]gip package --allow-missing-collector[/cyan] to keep the package as it is and exit with code 0."
+    )
+
+
 class PackageCommand(Command):
     """
     Build distribution packages for your organization
@@ -444,6 +520,14 @@ class PackageCommand(Command):
             ),
             flag=False,
             default=None,
+        ),
+        option(
+            "allow-missing-collector",
+            description=(
+                "Sidecar monitoring: exit 0 when the OTEL Collector sidecar cannot be built for every target "
+                "platform (machines on a platform without it send no client telemetry)"
+            ),
+            flag=True,
         ),
     ]
 
@@ -853,24 +937,23 @@ class PackageCommand(Command):
         # platforms. The collector is always OCB/Go cross-compiled regardless of how the
         # auth binaries were built (--go or PyInstaller), so it runs once here for both
         # paths — keeping macOS, Linux, and Windows at parity. Without it, a generated
-        # collector-config.yaml points at a collector that doesn't exist. Degrade gracefully:
-        # a failed/skipped collector build (e.g. no Go on the admin machine) must not fail
-        # packaging — only local telemetry forwarding is affected, and the installer warns.
+        # collector-config.yaml points at a collector that doesn't exist, and machines
+        # installed from the package send no client telemetry: in sidecar mode it reaches
+        # CloudWatch, and the quota monitor, only through this collector. A failed build
+        # (e.g. no Go, or no network for its downloads) still lets packaging write
+        # everything else, then the command ends with the ways forward and exit code 1.
+        # --allow-missing-collector keeps such a package with a warning and exit code 0.
         #
         # IDC zero-binary mode is intentionally EXCLUDED: its contract is no build tools on
         # the admin machine, and OCB needs Go. IDC monitoring routes to the central collector
         # instead of a local sidecar.
-        if (
-            not is_idc_zero_binary
-            and profile.monitoring_enabled
-            and getattr(profile, "monitoring_mode", "central") == "sidecar"
-        ):
+        collector_failure = None
+        if _packages_sidecar_collector(profile, is_idc_zero_binary):
             console.print("[cyan]Building OTEL Collector sidecar (OCB)...[/cyan]")
             try:
                 self._build_otelcol(output_dir, platforms_to_build)
             except Exception as e:
-                console.print(f"[yellow]Warning: Could not build OTEL Collector sidecar: {e}[/yellow]")
-                console.print("[dim]Sidecar telemetry will not work until the collector is built.[/dim]")
+                collector_failure = _collector_failure(e, self.option("allow-missing-collector"), console)
 
         # A Windows build runs asynchronously in CodeBuild and produces no local
         # binary now (_build_executable returns None), so built_executables can be
@@ -967,6 +1050,11 @@ class PackageCommand(Command):
         # cert the admin expects shipped must not be silently skipped.
         copied_extra_files = self._copy_extra_files(profile, output_dir, console, platforms_to_build)
         if copied_extra_files is None:
+            return 1
+
+        if collector_failure is not None:
+            console.print(f"\nOutput directory: [cyan]{output_dir}[/cyan]")
+            _print_missing_collector(console, *collector_failure)
             return 1
 
         # Summary
@@ -1465,7 +1553,9 @@ class PackageCommand(Command):
         (Go: cmd/otel-helper/collector.go; otel-helper.ps1 when otel-helper.cmd falls back to it).
 
         Network + Go 1.23+ are required on the PACKAGING (admin) machine only — end users
-        never download the collector. Skips gracefully when Go is missing or too old.
+        never download the collector. Raises when the collector cannot be built for any
+        target (Go missing or too old, a download, the source generation or a compile that
+        fails), so that `gip package` reports it; binaries built for other targets stay.
 
         Restores behavior dropped during the Go rewrite, which removed this
         method and its call site as collateral damage of the build-path restructure.
@@ -1478,16 +1568,19 @@ class PackageCommand(Command):
         host_os = platform.system().lower()
         host_arch = platform.machine().lower()
 
-        result = subprocess.run(["go", "version"], capture_output=True, text=True)  # nosec B603 — fixed argv (go), no shell
+        try:
+            result = subprocess.run(["go", "version"], capture_output=True, text=True)  # nosec B603 — fixed argv (go), no shell
+        except FileNotFoundError as e:
+            raise RuntimeError("Go not found; the collector build needs Go 1.23+ (https://go.dev/dl/)") from e
         if result.returncode != 0:
-            console.print("[yellow]Go not found — skipping collector build[/yellow]")
-            console.print("[dim]Install Go 1.23+ from https://go.dev/dl/ to build the collector sidecar[/dim]")
-            return
+            detail = (result.stderr or result.stdout).strip()[:200]
+            said = f" ({detail})" if detail else ""
+            raise RuntimeError(f"go version failed{said}; the collector build needs a working Go 1.23+")
         go_match = re.search(r"go(\d+)\.(\d+)", result.stdout)
         if not go_match or (int(go_match.group(1)), int(go_match.group(2))) < (1, 23):
-            console.print("[yellow]Go 1.23+ required — skipping collector build[/yellow]")
-            console.print(f"[dim]Found: {result.stdout.strip()}. Install Go 1.23+ from https://go.dev/dl/[/dim]")
-            return
+            raise RuntimeError(
+                f"the collector build needs Go 1.23+ (https://go.dev/dl/); found: {result.stdout.strip()}"
+            )
 
         if host_os == "darwin":
             ocb_os = "darwin"
@@ -1594,6 +1687,7 @@ class PackageCommand(Command):
             if dl_result.returncode != 0:
                 raise RuntimeError(f"go mod download failed: {dl_result.stderr}")
 
+            built, missing, errors = [], [], []
             for goos, goarch, binary_name in targets:
                 console.print(f"[dim]Compiling collector for {goos}/{goarch}...[/dim]")
                 output_binary = (output_dir / binary_name).resolve()
@@ -1606,12 +1700,17 @@ class PackageCommand(Command):
                     env=env,
                     cwd=build_dir,
                 )
+                target = f"{goos}/{goarch} ({binary_name})"
                 if result.returncode != 0:
-                    console.print(f"[yellow]Warning: Failed to build {binary_name}: {result.stderr[:200]}[/yellow]")
+                    missing.append(target)
+                    errors.append(f"{binary_name}: {result.stderr.strip()[:200]}")
                     continue
                 if goos != "windows":
                     output_binary.chmod(0o755)
+                built.append(target)
                 console.print(f"[green]✓ {binary_name}[/green]")
+            if missing:
+                raise _CollectorBuildIncomplete(built, missing, errors)
         finally:
             shutil.rmtree(build_dir, ignore_errors=True)
 

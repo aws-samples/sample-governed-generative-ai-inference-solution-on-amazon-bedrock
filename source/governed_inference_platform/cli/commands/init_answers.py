@@ -113,6 +113,7 @@ ALLOWED_KEYS: dict[str, Any] = {
         "monthly_enforcement_mode": None,
         "check_interval": None,
         "enable_bypass_detection": None,
+        "enable_finegrained_quotas": None,
     },
     "metering": {"enabled": None, "mode": None, "adopt_existing_config": None},
     "codebuild": {"enabled": None, "region": None, "prior_regions": None},
@@ -139,6 +140,7 @@ ALLOWED_KEYS: dict[str, Any] = {
         "content_filter_strength": None,
         "safeguard_tier": None,
         "model_include_list": None,
+        "account_wide": None,
         "kms_key_arn": None,
     },
     "cowork_3p": {
@@ -252,6 +254,8 @@ DEFAULTS: dict[str, Any] = {
         "monthly_enforcement_mode": "block",
         "check_interval": 30,
         "enable_bypass_detection": False,
+        # absent: the profile field keeps its value (false for a new profile, or a hand edit on --force)
+        "enable_finegrained_quotas": None,
     },
     "metering": {"enabled": False, "mode": "shadow", "adopt_existing_config": False},
     "codebuild": {"enabled": False, "region": None, "prior_regions": []},
@@ -277,7 +281,9 @@ DEFAULTS: dict[str, Any] = {
         "name": "",
         "content_filter_strength": "MEDIUM",
         "safeguard_tier": "CLASSIC",
-        "model_include_list": [],
+        # derived when guardrails are enabled: the wizard's proposed list (ADR-0038); otherwise []
+        "model_include_list": None,
+        "account_wide": False,  # every model in the account and Region needs an explicit true
         "kms_key_arn": None,
     },
     "cowork_3p": {
@@ -471,6 +477,30 @@ def _resolve_model(config: dict[str, Any], errors: list[str]) -> None:
         aws["selected_source_region"] = source_regions[0] if source_regions else None
 
 
+def guardrails_scope_target(config: dict[str, Any]):
+    """The model and guardrails fields of a wizard or answers dict, under the Profile attribute names.
+
+    deploy.guardrails_proposed_include_list and deploy.guardrails_scope_stop read a profile; the wizard
+    and this module hold the same values in the shared config dict (ADR-0038).
+    """
+    from types import SimpleNamespace
+
+    aws = config.get("aws", {}) or {}
+    guardrails = config.get("guardrails", {}) or {}
+    return SimpleNamespace(
+        aws_region=aws.get("region"),
+        selected_model=aws.get("selected_model"),
+        cross_region_profile=aws.get("cross_region_profile"),
+        allow_openai_models=bool(aws.get("allow_openai_models", False)),
+        inference_profile_opus_arn=aws.get("inference_profile_opus_arn"),
+        inference_profile_sonnet_arn=aws.get("inference_profile_sonnet_arn"),
+        inference_profile_haiku_arn=aws.get("inference_profile_haiku_arn"),
+        extra_models=config.get("extra_models") or {},
+        guardrails_model_include_list=guardrails.get("model_include_list") or [],
+        guardrails_account_wide=guardrails.get("account_wide", False),
+    )
+
+
 def _apply_derivations(config: dict[str, Any], errors: list[str]) -> None:
     """Fill in wizard-equivalent derived values after the merge."""
     auth_type = config.get("auth_type")
@@ -637,6 +667,48 @@ def _apply_derivations(config: dict[str, Any], errors: list[str]) -> None:
             "distribution.type: required when distribution.enabled is true ('presigned-s3' or 'landing-page')"
         )
     distribution["enabled"] = distribution.get("type") is not None
+
+    # Guardrail scope (ADR-0038). An omitted include list takes the wizard's proposal, the models this
+    # profile configures. Only an explicit guardrails.account_wide: true keeps it empty; an empty list
+    # without that is refused by validate_config, as gip deploy guardrails refuses it.
+    guardrails = config["guardrails"]
+    if guardrails.get("model_include_list") is None:
+        if _include_list_is_proposed(guardrails):
+            from governed_inference_platform.cli.commands.deploy import guardrails_proposed_include_list
+
+            guardrails["model_include_list"] = guardrails_proposed_include_list(guardrails_scope_target(config))[0]
+        else:
+            guardrails["model_include_list"] = []
+
+
+def _include_list_is_proposed(guardrails: dict[str, Any]) -> bool:
+    """True when _apply_derivations gives an omitted include list the wizard's proposal: guardrails on and no
+    guardrails.account_wide: true. Takes the guardrails section as merged, before the derivations."""
+    return (
+        guardrails.get("model_include_list") is None
+        and guardrails.get("enabled") is True
+        and guardrails.get("account_wide") is not True
+    )
+
+
+def proposed_include_list_notes(answers: dict[str, Any], config: dict[str, Any]) -> list[str] | None:
+    """The notes the wizard prints with its proposed include list, when the include list in ``config`` is that
+    proposal because ``answers`` left it out; None when the answers file gave the list or none was proposed."""
+    if not _include_list_is_proposed(deep_merge(DEFAULTS, answers).get("guardrails") or {}):
+        return None
+    from governed_inference_platform.cli.commands.deploy import guardrails_proposed_include_list
+
+    return guardrails_proposed_include_list(guardrails_scope_target(config))[1]
+
+
+def _finegrained_quota_errors(quota: dict[str, Any]) -> list[str]:
+    """quota.enable_finegrained_quotas: absent (None), or a boolean that is true only with quota.enabled."""
+    finegrained = quota.get("enable_finegrained_quotas")
+    if finegrained is not None and not isinstance(finegrained, bool):
+        return [f"quota.enable_finegrained_quotas: must be true or false (got '{finegrained}')"]
+    if finegrained and not quota.get("enabled"):
+        return ["quota.enable_finegrained_quotas: fine-grained quota policies require quota.enabled=true"]
+    return []
 
 
 def validate_config(config: dict[str, Any]) -> list[str]:
@@ -817,6 +889,7 @@ def validate_config(config: dict[str, Any]) -> list[str]:
     interval = quota.get("check_interval")
     if not (isinstance(interval, int) and interval >= 0):
         errors.append(f"quota.check_interval: must be a non-negative number of minutes (got '{interval}')")
+    errors.extend(_finegrained_quota_errors(quota))
     if quota.get("enabled") and quota.get("limit_type") == "cost":
         monthly_cost = quota.get("monthly_cost_limit")
         if not (isinstance(monthly_cost, (int, float)) and monthly_cost > 0):
@@ -897,10 +970,10 @@ def validate_config(config: dict[str, Any]) -> list[str]:
             f"guardrails.safeguard_tier: must be CLASSIC or STANDARD (got '{guardrails.get('safeguard_tier')}')"
         )
     include_list = guardrails.get("model_include_list")
-    if include_list is not None and (
-        not isinstance(include_list, list)
-        or not all(isinstance(m, str) and m.strip() and "," not in m for m in include_list)
-    ):
+    list_shape_ok = include_list is None or (
+        isinstance(include_list, list) and all(isinstance(m, str) and m.strip() and "," not in m for m in include_list)
+    )
+    if not list_shape_ok:
         errors.append(
             "guardrails.model_include_list: must be a list of non-empty model IDs without commas "
             f"(got '{include_list}')"
@@ -911,10 +984,23 @@ def validate_config(config: dict[str, Any]) -> list[str]:
         rejected = invalid_guardrail_include_ids(include_list)
         if rejected:
             errors.append(
-                f"guardrails.model_include_list: Bedrock enforcement doesn't accept {', '.join(rejected)}; "
+                "guardrails.model_include_list: outside the documented IncludedModels pattern, which gip "
+                f"refuses: {', '.join(rejected)}; "
                 "use foundation-model IDs such as anthropic.claude-haiku-4-5-20251001-v1:0, not cross-Region "
                 "inference profile IDs (us.anthropic...)"
             )
+    account_wide = guardrails.get("account_wide")
+    if not isinstance(account_wide, bool):
+        errors.append(f"guardrails.account_wide: must be true or false (got '{account_wide}')")
+    elif guardrails.get("enabled") is True and isinstance(include_list, list) and list_shape_ok:
+        # Same rule as gip deploy guardrails (deploy.guardrails_scope_stop, ADR-0038). Skipped when the list's
+        # shape is wrong: that error comes first, and the scope check would read a blank entry as no entry.
+        from governed_inference_platform.cli.commands.deploy import guardrails_covers_every_model, guardrails_scope_stop
+
+        stop = guardrails_scope_stop(guardrails_scope_target(config))
+        if stop:
+            key = "model_include_list" if guardrails_covers_every_model(include_list) else "account_wide"
+            errors.append(f"guardrails.{key}: {stop}")
     if guardrails.get("enabled") is True and guardrails.get("safeguard_tier") == "STANDARD":
         # Same hard stops as `gip deploy guardrails` (deploy.guardrails_tier_plan): an empty
         # allowed_bedrock_regions list, or no guardrails Region that can use Standard. Regions without
@@ -1046,6 +1132,8 @@ def build_answers_from_profile(command, profile_name: str) -> dict[str, Any]:
     # _check_existing_deployment also derives quota.monthly_limit_millions as the wizard's
     # prompt default; it is not an answers key (quota.monthly_limit carries the value).
     answers.get("quota", {}).pop("monthly_limit_millions", None)
+    # The wizard has no question for fine-grained quotas, so _check_existing_deployment does not carry the field.
+    answers.setdefault("quota", {})["enable_finegrained_quotas"] = bool(profile.enable_finegrained_quotas)
 
     return _prune_none(answers)
 
@@ -1056,7 +1144,39 @@ def _print_errors(console: Console, header: str, errors: list[str]) -> None:
         console.print(f"  - {error}", soft_wrap=True, markup=False, highlight=False)
 
 
-def _print_summary(console: Console, config: dict[str, Any], profile_name: str) -> None:
+# The warning for a global cross-Region inference profile, after its first sentence. The wizard (init.py) and the
+# --from-file summary both print it; each says first how many Regions the allow-list holds.
+GLOBAL_PROFILE_NOTICE = (
+    "The Region condition in the IAM policy limits which Amazon Bedrock "
+    "endpoint a call is sent to, not where inference runs: a global profile can process a request "
+    "in any supported commercial AWS Region. For data residency, choose a geographic profile, or "
+    "deny global profiles with the service control policy example in assets/docs/DEPLOYMENT.md "
+    "(Organization-Wide Enforcement)."
+)
+
+
+def _print_wizard_notes(console: Console, config: dict[str, Any]) -> None:
+    """The two notes the wizard prints while it asks (init.py), for a profile created with no wizard on screen:
+    Claude Desktop usage and per-user budgets, and what a Region allow-list means with a global profile."""
+    # _save_configuration enables Claude Desktop support unless the answers file turns it off; sign-in type none
+    # has no per-user budgets, so it gets no note (as in the wizard).
+    if config.get("cowork_3p", {}).get("enabled", True) and config.get("auth_type") != "none":
+        from governed_inference_platform.cli.commands.cowork import DESKTOP_QUOTA_NOTICE
+
+        console.print(f"\n[yellow]Note:[/yellow] {DESKTOP_QUOTA_NOTICE}", soft_wrap=True)
+    regions = config["aws"].get("allowed_bedrock_regions") or []
+    if config["aws"].get("cross_region_profile") == "global" and regions:
+        count = f"{len(regions)} Region" if len(regions) == 1 else f"{len(regions)} Regions"
+        console.print(
+            "\n[yellow]⚠ Global inference profile:[/yellow] the Region allow-list (allowed_bedrock_regions) "
+            f"holds {count}. {GLOBAL_PROFILE_NOTICE}",
+            soft_wrap=True,
+        )
+
+
+def _print_summary(
+    console: Console, config: dict[str, Any], profile_name: str, proposal_notes: list[str] | None = None
+) -> None:
     """Print a summary of the resulting profile."""
     console.print(f"\n[green]✓ Profile '{profile_name}' saved successfully (non-interactive).[/green]\n")
     auth_type = config.get("auth_type")
@@ -1096,6 +1216,24 @@ def _print_summary(console: Console, config: dict[str, Any], profile_name: str) 
             else "disabled"
         )
     )
+    if guardrails.get("enabled"):
+        scope = (
+            "every in-scope model call in this account, in each guardrails Region (account_wide: true)"
+            if guardrails.get("account_wide") is True
+            else ", ".join(guardrails.get("model_include_list") or [])
+        )
+        console.print(f"  Guardrail scope:  {scope}", soft_wrap=True, markup=False, highlight=False)
+        if proposal_notes is not None:
+            # The wizard prints these with its proposal (init.py _prompt_guardrails_scope); so does this summary.
+            console.print(
+                "                    (proposed from the models this profile configures: the answers file gives "
+                "no guardrails.model_include_list)",
+                soft_wrap=True,
+                markup=False,
+                highlight=False,
+            )
+            for note in proposal_notes:
+                console.print(f"                    {note}", style="dim", soft_wrap=True, markup=False, highlight=False)
     dist = config["distribution"]
     console.print(f"  Distribution:     {dist.get('type') or 'disabled'}")
     console.print(f"  Settings target:  {config.get('settings_target')}")
@@ -1108,6 +1246,8 @@ def _print_summary(console: Console, config: dict[str, Any], profile_name: str) 
             "lock_default_model: true.[/yellow]",
             soft_wrap=True,
         )
+
+    _print_wizard_notes(console, config)
 
     # Data-residency advisory (non-blocking) — same check as the wizard's review step
     from governed_inference_platform.cli.utils.residency import residency_warnings
@@ -1164,7 +1304,7 @@ def run_from_file(command, answers_path: str, profile_name: str | None, force: b
         return 1
 
     command._save_configuration(config, profile_name)
-    _print_summary(console, config, profile_name)
+    _print_summary(console, config, profile_name, proposed_include_list_notes(answers, config))
     return 0
 
 

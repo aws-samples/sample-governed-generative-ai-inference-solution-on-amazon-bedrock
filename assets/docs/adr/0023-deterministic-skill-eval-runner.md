@@ -13,7 +13,8 @@ Three eval substrates were evaluated: Bedrock Evaluations (scores
 prompt/response pairs, never executes anything), AgentCore Evaluations
 (evaluates OTEL trace spans, predominantly judge-model scores), and a
 roll-your-own deterministic runner. Only the third can execute fixtures and
-assert on artifacts, which is the owner's core requirement.
+assert on artifacts, which is the core requirement of the repository owner (its
+maintainer).
 
 ## Decision
 

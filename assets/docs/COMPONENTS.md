@@ -14,7 +14,7 @@ AWS primitive, and per-user versus account scope — see
 |---|---|---|---|---|---|
 | Identity | Users need temporary Bedrock credentials | IdP app or IAM Identity Center; model access | `gip deploy auth` | `gip test`; [providers](providers/README.md) | `gip destroy auth` |
 | Networking | Central services need a VPC | CIDR and two AZs | `gip deploy networking` | [Network Isolation](NETWORK_ISOLATION.md) | `gip destroy networking` |
-| Monitoring | Per-user usage dashboards are required | Identity; central or sidecar choice | `gip deploy monitoring`; `gip deploy dashboard` | [Monitoring](MONITORING.md), [Failure Posture](FAILURE_POSTURE.md) | Run `gip destroy dashboard`, then `gip destroy monitoring` |
+| Monitoring | Per-user usage dashboards are required | Identity; central or sidecar choice | `gip deploy monitoring` (central mode only); `gip deploy dashboard` | [Monitoring](MONITORING.md), [Failure Posture](FAILURE_POSTURE.md) | Run `gip destroy dashboard`, then `gip destroy monitoring` |
 | Quota | Budgets must alert or block | Verified identity and monitoring | `gip deploy quota` | `gip quota usage`; [Quota](QUOTA_MONITORING.md), Runbook 3 | `gip destroy quota` |
 | Server metering | Client telemetry needs tamper resistance | Quota stack; Bedrock invocation logging | `gip deploy metering` | Drift/invalid-record alarms; [Metering](QUOTA_MONITORING.md#server-side-metering-tamper-proof-usage) | `gip destroy metering` |
 | Analytics | Historical SQL analysis is needed | Central monitoring with analytics enabled | `gip deploy analytics` | Athena named queries; [Analytics](ANALYTICS.md) | `gip destroy analytics` |

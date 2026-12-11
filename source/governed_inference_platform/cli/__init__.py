@@ -53,6 +53,7 @@ from .commands.skills_cmd import (
 )
 from .commands.status import StatusCommand
 from .commands.test import TestCommand
+from .commands.validate import ValidateCommand
 
 # TokenCommand temporarily disabled - not implemented
 
@@ -66,6 +67,7 @@ def create_application() -> Application:
     application.add(DeployCommand())
     application.add(StatusCommand())
     application.add(TestCommand())
+    application.add(ValidateCommand())
     application.add(PackageCommand())
     application.add(PackageCbCommand())
     application.add(BuildsCommand())

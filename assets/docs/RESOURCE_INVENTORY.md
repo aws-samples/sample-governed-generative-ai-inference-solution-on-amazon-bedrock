@@ -101,7 +101,7 @@ current value on update. Its primary outputs are `IdentityPoolId` and
 - Standard tier only: the guardrail actions above on the guardrail profile too, `arn:aws:bedrock:<region>:<account>:guardrail-profile/<profile-id>` ([permissions](https://docs.aws.amazon.com/bedrock/latest/userguide/guardrail-profiles-permissions.html))
 - Standard tier only, read-only: `cloudformation:DescribeStackResource` on the auth stack, and `iam:GetPolicy` and `iam:GetPolicyVersion` on its `BedrockAccessPolicy`, so `gip deploy guardrails` can check the guardrail-profile grant (without them it warns and continues)
 
-**Scope warning:** the enforced configuration is **account-level per region**. With the default empty `ModelIncludeList`, the guardrail is enforced on every Bedrock model invocation in the account and region — not just Claude Code traffic. Whether it applies to OpenAI Responses API calls is unverified ([Guardrails](GUARDRAILS.md)).
+**Scope warning:** the enforced configuration is **account-level per region**. With an empty `ModelIncludeList`, the template default, the guardrail is enforced on every Bedrock model invocation in the account and region — not just Claude Code traffic. `gip init` proposes a list of the models the profile configures and asks separately, default No, before it saves an empty list, and `gip deploy guardrails` deploys an empty list only when the profile records `guardrails_account_wide: true`; a direct CloudFormation deployment still takes the empty default ([Choosing the scope](GUARDRAILS.md#choosing-the-scope)). Whether it applies to OpenAI Responses API calls is unverified ([Guardrails](GUARDRAILS.md)).
 
 ---
 
@@ -301,6 +301,16 @@ remain customer responsibilities, including cross-account access.
 output `QuotaAlertTopicKmsKeyArn` exports the created or supplied key for
 model-lifecycle's `AlertTopicKmsKeyArn` input.
 
+The four alarms exist in every configuration and notify the effective alert
+topic: `QuotaCheckErrorsAlarm` (quota checks failing), `QuotaMonitorErrorsAlarm`
+(the scheduled monitor failing), `QuotaApi5xxAlarm` (the quota API returning
+server errors) and `QuotaMonitorUnknownModelAlarm`. The last fires when the
+quota monitor prices a model ID that has no rate in `shared/pricing.py`, using
+the `UnknownModelPolicy` rates: find the model ID in the `gip-quota-monitor`
+log group, then add the model's rate or choose a policy, as
+[Models without a known rate](QUOTA_MONITORING.md#models-without-a-known-rate)
+describes.
+
 This stack creates at most one billable customer-managed key; its alias is not a
 second key. `QuotaMonitorDLQ`/`SidecarMonitorDLQ` use `alias/aws/sqs`, and both
 DynamoDB tables use `alias/aws/dynamodb`; those AWS-managed aliases do not add a
@@ -342,7 +352,7 @@ monthly customer-managed-key charge.
 - `sqs:CreateQueue`
 - `cloudwatch:PutMetricAlarm`
 
-**Runtime/custom-resource note:** the logging-config custom resource Lambda calls `bedrock:GetModelInvocationLoggingConfiguration`, `bedrock:PutModelInvocationLoggingConfiguration`, and `bedrock:DeleteModelInvocationLoggingConfiguration` during stack create/update/delete — the `bedrock` namespace must be allowed. The Bedrock invocation logging configuration is a per-account, per-region **singleton**; if one already exists the stack fails closed unless `AdoptExistingConfig=true` (adopt mode only attaches a subscription filter to the existing log group; `gip deploy metering` passes it when the profile sets `metering_adopt_existing_config`, and deleting the stack leaves an adopted configuration in place). The processor Lambda performs cross-region DynamoDB `GetItem` plus transactional writes authorized by `PutItem`/`UpdateItem` against the quota stack's `UserQuotaMetrics` table. One of the five alarms (`MantleEndpointUsageAlarm`) is a Metrics Insights query alarm over the `AWS/BedrockMantle` namespace — a governance tripwire for unmetered bedrock-mantle endpoint usage. The DLQ's AWS-managed `alias/aws/sqs` reference creates no customer-managed key.
+**Runtime/custom-resource note:** the logging-config custom resource Lambda calls `bedrock:GetModelInvocationLoggingConfiguration`, `bedrock:PutModelInvocationLoggingConfiguration`, and `bedrock:DeleteModelInvocationLoggingConfiguration` during stack create/update/delete — the `bedrock` namespace must be allowed. The Bedrock invocation logging configuration is a per-account, per-region **singleton**; if one already exists the stack fails closed unless `AdoptExistingConfig=true` (adopt mode only attaches a subscription filter to the existing log group; `gip deploy metering` passes it when the profile sets `metering_adopt_existing_config`, and deleting the stack leaves an adopted configuration in place). The processor Lambda performs cross-region DynamoDB `GetItem` plus transactional writes authorized by `PutItem`/`UpdateItem` against the quota stack's `UserQuotaMetrics` table. One of the six alarms (`MantleEndpointUsageAlarm`) is a Metrics Insights query alarm over the `AWS/BedrockMantle` namespace — a governance tripwire for unmetered bedrock-mantle endpoint usage. Another, `MeteringUnknownModelAlarm` (`<stack name>-unknown-model-priced`), fires when the metering processor prices a model ID that has no rate in `shared/pricing.py`, using the `UnknownModelPolicy` rates: find the model ID in the `gip-metering-processor` log group, then add the model's rate or choose a policy, as [Models without a known rate](QUOTA_MONITORING.md#models-without-a-known-rate) describes. The DLQ's AWS-managed `alias/aws/sqs` reference creates no customer-managed key.
 
 ---
 

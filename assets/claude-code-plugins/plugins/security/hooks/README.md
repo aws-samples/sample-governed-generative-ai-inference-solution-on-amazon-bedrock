@@ -52,4 +52,4 @@ Installed per-project, these hooks run with **your** user permissions and can be
 
 ### Attribution
 
-Contributed by its author. Original source and a 76-assertion test suite: [timwukp/claude-code-on-aws-bedrock-best-practices](https://github.com/timwukp/claude-code-on-aws-bedrock-best-practices) (Apache-2.0; this copy relicensed MIT-0 to match the repository).
+The author contributed this copy under MIT-0, the license of this repository, while the original source, with a 76-assertion test suite, is Apache-2.0: [timwukp/claude-code-on-aws-bedrock-best-practices](https://github.com/timwukp/claude-code-on-aws-bedrock-best-practices).

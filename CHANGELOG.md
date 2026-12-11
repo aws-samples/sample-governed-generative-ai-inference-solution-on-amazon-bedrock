@@ -12,7 +12,212 @@ of this repository.
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-11
+
+The first numbered release in this changelog. Entries that were already
+public before the number was assigned are part of it. The package version
+before it was 2.5.2.
+
 ### Changed
+
+- **`gip package` fails when a sidecar profile's collector cannot be built.**
+  In sidecar mode a user's client telemetry reaches CloudWatch, and the quota
+  monitor, only through the OTEL Collector sidecar (`otelcol`) that the package
+  ships. When `gip package` could not build it (for example without Go, or
+  without access to the Go module downloads), it printed a warning, then
+  `✓ Package created successfully!`, and exited 0. It now still writes the rest
+  of the package, prints no success line, and ends with exit code 1 and a
+  message: machines installed from the package on the target platforms without
+  a collector will send no client telemetry (when only some targets fail, the
+  message names them and the ones that built, whose collectors stay in the
+  package), and the ways forward are to fix the build and run again (a Go
+  toolchain, and the downloads that `GOPROXY` names reachable, or the offline
+  bundle of `gip package --prepare-offline`), to switch the profile to central
+  monitoring, or to run again with the new option `--allow-missing-collector`,
+  which keeps the earlier result and names itself in the warning. A failing
+  `go version`, a Go older than 1.23, and a collector that fails to compile
+  for one of the target platforms, now count as a failed build too; before,
+  the command skipped the collector, or that platform's collector, with a
+  warning and still reported success. Central-mode and IAM Identity Center
+  zero-binary packages build no collector and are unchanged, as is a build
+  that succeeds. See `gip package` in `assets/docs/CLI_REFERENCE.md`.
+  Unit-tested; not live-tested.
+  Upgrade: a script that packages a sidecar profile on a machine that cannot
+  build the collector now gets exit code 1; add `--allow-missing-collector` to
+  keep the earlier result.
+
+- **Guardrail scope is an explicit choice (ADR-0038).** The enforced guardrail
+  configuration belongs to the AWS account, one per Region, and an empty
+  include list applies it to every in-scope model call there, including
+  workloads that have nothing to do with this deployment. When guardrails are
+  enabled, `gip init` now proposes an include list of foundation-model IDs
+  built from the models the profile configures (the selected model, the tier
+  defaults, `extra_models` entries, and the default ChatGPT Work and Codex
+  model when `allow_openai_models` is true and its ID is within the documented
+  `IncludedModels` pattern), asked
+  after the model questions, and then asks separately whether to apply the
+  guardrail to every model instead. The default is No; only Yes saves an empty
+  list, recorded in the new profile field `guardrails_account_wide` (answers
+  file: `guardrails.account_wide`, default false). `gip deploy guardrails`, and
+  `gip deploy` with guardrails enabled (`--dry-run` and `--show-commands`
+  included), now stop before any AWS call when the list is empty or holds `ALL`
+  and the profile does not record that choice, and when the choice is recorded
+  together with a list of models; the message names both ways out. `gip init
+  --from-file` and `gip console` apply the same rule, the `--from-file`
+  summary prints a `Guardrail scope:` line and, when the answers file gives no
+  list, the notes the wizard prints with the proposal, and
+  the console's Bedrock
+  Guardrails module says which models it applies to. A model ID with a second
+  dot, such as `openai.gpt-6.2-sol`, is outside the documented `IncludedModels`
+  pattern, which allows one dot, and `gip` refuses it to stay within that
+  pattern: such an OpenAI default is left out of the proposal with a note. In a
+  direct call outside `gip`, the Bedrock API accepted such an ID
+  (LIVE_VALIDATION LV-20). That ID was not tried through CloudFormation, whose
+  early validation refused a cross-Region inference profile ID, which also has
+  a second dot, on 2026-11-07, and whether such an entry guards the model's
+  calls is not tested. `--show-commands` now prints
+  `ModelIncludeList=` and `KmsKeyArn=` when they are unset, because
+  `aws cloudformation deploy` keeps an omitted parameter's existing value on a
+  stack that exists. The template is unchanged
+  apart from the `ModelIncludeList` description and label: a direct
+  CloudFormation deployment of `guardrails-enforcement.yaml` still defaults to
+  every model, and for a non-empty list `gip deploy guardrails` passes the same
+  parameters as before. `GUARDRAILS.md` opens with a scope callout and a note
+  on quotas and on the Standard tier's cross-Region evaluation. Unit-tested.
+  Run live in one configuration (LIVE_VALIDATION LV-20: generic OIDC with a
+  Cognito user pool, Direct STS, eu-central-1, Classic tier): the stops before
+  any AWS call with an empty list and, for `gip deploy guardrails --dry-run`,
+  with `ALL`; the list `gip init --from-file` proposes and the notes under it;
+  the refusal of a model ID with a second dot by `gip deploy guardrails
+  --dry-run`; and a deployed list read back from the service. Not live-tested:
+  everything else in this entry, including `gip console`, the wizard's scope
+  questions, the every-model Yes, the refusal of `account_wide: true` together
+  with a list, the refusal of a model ID with a second dot by the wizard and by
+  `gip init --from-file`, the note for an OpenAI default that the proposal
+  leaves out, `--show-commands` printing the two unset parameters, and the
+  upgrade of a stack deployed earlier with an empty list.
+  Upgrade: a profile with `guardrails_enabled: true` and an empty
+  `guardrails_model_include_list`, which `gip deploy guardrails` deployed
+  before, now stops there with exit code 1, and `gip deploy` stops before it
+  deploys any stack. To keep every model in scope, add
+  `"guardrails_account_wide": true` to the profile (or re-run `gip init` and
+  answer Yes); to narrow it, set `guardrails_model_include_list`. An answers
+  file with `guardrails.enabled: true` and no `model_include_list` now gets the
+  proposed list instead of an empty one, so the next deploy narrows the
+  guardrail to those models; add `guardrails.account_wide: true` to keep every
+  model. An answers file with `guardrails.enabled: true` and an empty
+  `model_include_list` (which `gip init --export-answers` writes for a profile
+  with an empty list) or one that holds `ALL` is now refused by
+  `gip init --from-file` with exit code 1, so a pipeline stops there, before
+  any deploy; list the models or add `guardrails.account_wide: true`.
+  That proposed list follows the installed version's model defaults, so
+  a later upgrade of `gip` can change the deployed scope with no change to the
+  answers file; write the list into the answers file to pin it
+  (`gip init --export-answers` writes the profile's current list; profile
+  fields that have no answers key are not in the export, see "Export
+  round-trip" in `assets/docs/CLI_REFERENCE.md`).
+  Re-running
+  `gip init` on a profile that recorded the every-model choice asks again with
+  the default No. Nothing already deployed changes until you deploy again.
+
+- **`gip quota` prints every limit with its unit, and has unit-named limit
+  flags.** Token limits read `Monthly limit: 1,000 tokens` (was `1.0K`) and
+  dollar limits `Monthly budget: $50.00 (estimate)` (was
+  `Monthly cost limit: $50.00`), in `set-user`, `set-group`, `set-default`,
+  `show`, `list`, `usage` and the `import` summary, and only limits that are set
+  are printed (a policy with no monthly limit of either kind reads
+  `Monthly limit: none`): a dollar budget no longer comes with
+  `Monthly limit: 0`, and
+  `show` lists a policy's dollar budgets (it showed only token limits). The 80%
+  and 90% rows of `show` appear only with a token limit. Every limit option's
+  help names its unit. New flags `--monthly-usd`, `--daily-usd`,
+  `--monthly-tokens` and `--daily-tokens` on `quota set`, `set-user`,
+  `set-group` and `set-default` set the same limits as `--budget` (or
+  `--monthly-cost-limit`), `--daily-budget` (or `--daily-cost-limit`),
+  `--monthly-limit` and `--daily-limit`, which keep their meaning; giving a new
+  flag together with its older name is refused. When `set-user` or `set-group`
+  sets a monthly token limit with no monthly budget while the default policy is
+  a dollar budget, a note says that the token limit replaces that budget for the
+  user, or the group's members, only, with the `gip quota delete` command that
+  reverts it (with `--profile` when given). The `gip init` review screen names
+  the profile's limit in the same format, for example `Monthly budget: $50.00
+  (estimate)`, followed by the enforcement. After a deploy, `gip deploy` prints
+  the quota stack's default policy in that format, as the profile sets it,
+  under `Default policy, as the profile sets it:`. `gip deploy quota` keeps a
+  default policy that already exists, so with fine-grained quota policies a
+  line under the rows says the one in force can differ and names
+  `gip quota list --type default --profile <name>`. `gip init`
+  asks the quota limit questions only after Yes to
+  `Enable quota monitoring?` (OIDC) or `Enable quota enforcement?` (IAM Identity
+  Center): OIDC asked them after No as well and saved the answers, and IAM
+  Identity Center asked none, so its profiles got the token-mode defaults
+  (300,000,000 tokens a month, no daily limit) instead of the wizard's $50
+  monthly budget. A new profile saved with quota off now records the $50 budget,
+  so a later run that turns quota on offers it. `gip cowork generate`, and
+  `gip init` when Claude Desktop support is enabled (in the wizard and in the
+  `--from-file` summary), print a note (not for
+  sign-in type `none`) that Claude Desktop usage is not counted toward per-user
+  budgets on the credential-process path, that the quota is checked when
+  Desktop's credentials are refreshed when quotas are enabled, and the two ways
+  to count it (server-side metering in `max` mode with Direct STS federation and
+  `SessionNameBinding=email`, the Claude apps gateway; neither live-tested with
+  Claude Desktop). `gip init` warns, in the wizard and in the `--from-file`
+  summary, when a `global` cross-Region inference
+  profile is chosen that the Region allow-list limits the endpoint called, not
+  where inference runs, and `DEPLOYMENT.md` (Organization-Wide Enforcement) now
+  carries the service control policy that denies global profiles, from the AWS
+  documentation (not live-tested). The stored policy format, the quota API and
+  enforcement are unchanged. Unit-tested. Run live in one configuration
+  (LIVE_VALIDATION LV-20: generic OIDC with a Cognito user pool, Direct STS,
+  fine-grained quota in cost mode, eu-central-1): `set-user` with tokens and
+  with dollars, `show`, `list`, `usage`, the error for a daily limit without a
+  monthly one, the note on a token limit that replaces the default budget (with
+  `--profile`), the deploy summary (its heading, the limit and enforcement
+  lines and the line on the policy in force), the `gip cowork generate` note
+  and the wizard's `global` warning. Not
+  live-tested: everything else in this entry, including `set-group`,
+  `set-default`, `quota set`, `import`, the flags `--monthly-tokens`,
+  `--daily-usd` and `--daily-tokens`, refusing a unit-named flag given together
+  with its older name, `set-user` with no limit flag and no terminal, the
+  review screen's quota row, the wizard's quota questions on the OIDC and IAM
+  Identity Center paths, the $50 budget recorded with quota off, the Claude
+  Desktop note of `gip init`, and both notes in the `--from-file` summary.
+  Upgrade: a script that parses `gip quota` output must follow the new text.
+  `list` renamed its columns `Monthly Limit` and `Daily Limit` to `Monthly` and
+  `Daily`, and its cells read `1,000 tokens` or `$50.00 (estimate)` instead of
+  `1.0K` or `0`. `show` rows `Monthly Token Limit` and `Daily Token Limit` are
+  now `Monthly limit` and `Daily limit`, with `Monthly budget` and
+  `Daily budget` for dollars. `usage` rows `Budget`, `Daily Budget`, `Tokens`,
+  `Daily Tokens` and `Cost` are now `Monthly budget`, `Daily budget`,
+  `Monthly tokens`, `Daily tokens` and `Monthly cost`, a missing limit reads
+  `none`, and dollar amounts end in `(estimate)`. The `set-*` lines
+  `Monthly cost limit:` and `Daily cost limit:` are now `Monthly budget:` and
+  `Daily budget:`, and the error `--monthly-limit is required` names both kinds
+  of flag. The `import` summary reads `- monthly limit 300M tokens` (was
+  `- 300M`) and names no limit for a cost-only policy (was `- 0`). After a
+  deploy, `gip deploy` prints `Monthly budget:` or `Monthly limit:` (and the
+  daily ones) with their units and an `Enforcement:` line, under
+  `Default policy, as the profile sets it:`, instead of
+  `Monthly Limit: <n> tokens (<mode>)`, which read `0 tokens` on a dollar
+  budget; with fine-grained quota policies a line under them names
+  `gip quota list --type default --profile <name>`. The `gip init` review
+  screen's quota row changed the same way, without that heading and line.
+  `gip quota set-user <email>` with no limit flag now exits 1 without a terminal
+  (CI, piped input) instead of asking for a budget, and
+  `set-user <email> --daily-limit <N>` as the only limit flag exits 1 instead
+  of asking for a dollar budget, as `set-group` and `set-default` already did. A
+  script that drives the `gip init` prompts sees no limit question after No
+  (OIDC) and the limit questions after Yes (IAM Identity Center);
+  `gip init --from-file` saves the same limits as before, and its summary now
+  ends with the two notes above when they apply. An IAM Identity Center profile
+  that
+  enabled quota enforcement with an earlier version holds those token-mode
+  defaults: re-running `gip init` now offers them as the answers, and accepting
+  the calculated daily limit adds one (11,000,000 tokens, alert) where the
+  profile had none. A profile that an earlier version saved with quota off on
+  the IAM Identity Center path, or with monitoring off, holds
+  `quota_limit_type: token` and keeps it; choose `Cost-based` when `gip init`
+  asks, to use a dollar budget.
 
 - **Plugin marketplace instructions install from this repository.** The
   `/plugin marketplace add` commands, the `requiredMarketplaces` examples, the
@@ -378,6 +583,90 @@ of this repository.
 
 ### Added
 
+- **Answers-file key `quota.enable_finegrained_quotas`.** `gip init --from-file`
+  had no key for fine-grained quota policies, so an unattended deployment
+  needed a hand edit of the saved profile. The new boolean key, named like the
+  profile field `enable_finegrained_quotas` and like its neighbour
+  `quota.enable_bypass_detection`, sets that field; `--export-answers` writes
+  it. A value that is not a boolean is an error (an empty value or `null`
+  counts as leaving the key out; as for every boolean key, YAML also reads
+  the unquoted words `yes`, `no`, `on` and `off` as booleans), and so is
+  `true` with `quota.enabled: false`, as for
+  `metering.enabled`. An answers file without the key gives the same profile
+  as before: `false` for a new profile, and with `--force` the value already
+  in the profile, so a hand edit still works. A file that carries the key
+  sets the field either way: `false` over a hand-set `true` turns the
+  policies off at the next `gip deploy quota`. The interactive wizard asks
+  nothing new. See `QUOTA_MONITORING.md` (Fine-Grained Quota Policies) and
+  the answers-file example in `CLI_REFERENCE.md`. Unit-tested; not
+  live-tested. Upgrade note: answers files without the key behave as before.
+  `--export-answers` now writes the key, which earlier versions of `gip`
+  reject as an unknown key. A profile that has the field `true` while quota
+  is off exports a file that `gip init --from-file` refuses until one of the
+  two is changed.
+
+- **`gip validate` checks the access controls in one run.** It runs the checks
+  of the "Validate the controls step by step" section (see `gip validate` in
+  `assets/docs/CLI_REFERENCE.md`) with the profile's latest package, and
+  prints `PASS` only for a control it saw hold in this run. Identity: the
+  session is on the profile's role and account, its name is the claim the
+  trust policy binds (`email` or `sub`), and STS refuses the same ID token
+  with another session name; with `SessionNameBinding=none` the line is
+  `SKIP` once the session is on the profile's role and account, because
+  nothing enforces the name. Allowed model: the profile's
+  `selected_model` answers; the line names it, and the models the generated
+  client settings pin per tier are not called. Denied model and denied Region:
+  `amazon.nova-pro-v1:0`, and a
+  Region outside `allowed_bedrock_regions` that every account has enabled by
+  default, are denied with `AccessDeniedException`; the Denied model line names
+  the same policy (`RestrictToAnthropicModels`, and `AllowOpenAIModels=true`
+  when the profile allows OpenAI models) whether or not credentials were
+  issued. When AWS's denial message names a service control policy, the
+  Denied model or Denied Region line names that instead. With Cognito
+  Identity Pool federation, where the profile records no
+  identity pool to compare, the three model lines also name the role and
+  account the credentials are for, from `sts:GetCallerIdentity`, and say that
+  role is not compared with the profile (not live-tested). Quota block:
+  `PASS` only
+  when the quota API says the user is over a blocking limit and
+  credential-process issues no credentials; an allowed answer is `SKIP` with
+  the API's reason and how to see a block. Each model call is a Converse
+  request with `maxTokens` 1. `--quota` also asks the quota API's `/check`,
+  and `--clear-cache` clears the profile's cached credentials first. Each
+  control prints one `PASS`, `FAIL`, `SKIP` (with the reason) or `ERROR`
+  (could not be decided, for example on throttling) line with where it is
+  enforced and a document link, and `--json` gives the same as JSON. Exit
+  codes: `0` when nothing failed or was undecided, `1` on a failure, `2` when
+  a control could not be decided or none was checked. If the package's
+  federation type, federated role or session-name binding differs from the
+  profile's, every control line is `ERROR` and nothing is called.
+  IAM
+  Identity Center and no-sign-in profiles get `SKIP` for every control, each
+  line naming what decides it on that path: the permission set, or the
+  policies of your own credentials, for the four access lines, and for the
+  Quota block and Credential cache lines their own enforcement point
+  (credential-process's quota check and the Identity Center token cache; with
+  no sign-in, nothing). A
+  profile with the Claude apps gateway gets an extra `SKIP` line for it. The
+  command changes no policy, stack or profile setting; like any sign-in it
+  refreshes the local credential cache (with `credential_storage: session`,
+  the signed-in user's session credentials in `~/.aws/credentials` on the
+  machine that runs it, until they expire), the allowed-model call is billed
+  (one
+  output token), and the denied-model and denied-Region probes each leave an
+  access-denied event in CloudTrail (LV-20 records what the event history
+  held after the re-run). `gip test` is unchanged. The command is built and
+  unit-tested,
+  and was run live in one configuration (LIVE_VALIDATION LV-20: generic OIDC
+  with a Cognito user pool, Direct STS, `SessionNameBinding=email`,
+  fine-grained quota in cost mode with metering `max`, eu-central-1); every run
+  prints a line that says so and points to LV-20, and `--json` carries it as
+  `note`. Not live-tested: `SessionNameBinding=none` and `sub`, Cognito
+  Identity Pool federation, IAM Identity Center and no-sign-in profiles, the
+  Claude apps gateway line, exit code 2,
+  and the `ERROR` lines for a package that differs from the profile.
+  Upgrade note: none; nothing existing changes.
+
 - A companion page for readers of the AWS post "Build a governed generative AI
   inference solution on Amazon Bedrock":
   [assets/docs/BLOG_COMPANION.md](assets/docs/BLOG_COMPANION.md), linked near the
@@ -719,8 +1008,10 @@ The first nine entries were found in an end-to-end sidecar-mode test on
   collector on Windows instead of leaving it running.
 - `gip init --from-file` and `gip deploy guardrails` reject cross-Region
   inference profile IDs in `guardrails_model_include_list`, which CloudFormation
-  rejects. A foundation-model ID also covers calls through geographic
-  cross-Region inference profiles (verified for `us.` with Claude Haiku 4.5).
+  rejects. A foundation-model ID also covers calls through cross-Region
+  inference profiles (verified for `us.` with Claude Haiku 4.5, and for `eu.`
+  and `global.` with Claude Sonnet 5 in eu-central-1 with the Classic tier,
+  LIVE_VALIDATION LV-20).
 - Re-running `gip init` on an existing profile no longer turns server-side
   metering off. The wizard restores the profile's metering settings (enabled,
   mode, adoption), and turns metering off only when quota monitoring is off,
@@ -783,18 +1074,153 @@ The first nine entries were found in an end-to-end sidecar-mode test on
   `gip deploy quota` and
   `gip deploy metering` do not pass `UnknownModelPolicy`, so a value set on the
   stack returns to `default_family` the next time either command updates it.
+  The redeployed quota stack and each metering stack gain one CloudWatch
+  alarm, `$0.10` a month each at the US East list price (per Region for
+  metering), and the `UnknownModelPriced` metric costs nothing in a month in
+  which no model without a rate is priced and at most `$0.30` per function
+  otherwise. The planning figures in `assets/docs/COST_ESTIMATES.md` rise with
+  this release because they now count every alarm of both stacks and the
+  per-user drift metric: the quota monitoring floor from about `$1.00` to
+  `$1.40` a month, the metering floor from `$0.40` to `$0.50` a Region, and
+  metering's per-user cost from about `$0.003` to `$0.30` a month; only the
+  one alarm per stack is new in this release.
 - `QUICK_START.md` named the APAC inference-profile prefix `ap.`; it is `apac.`.
+  `QUICK_START.md` and `assets/docs/DEPLOYMENT.md` named an `--api` flag that
+  `gip test` does not have; both now name `gip validate`.
+  `assets/docs/CLI_REFERENCE.md` said an answers file written by
+  `gip init --export-answers` reproduces the profile exactly. Profile fields
+  that have no answers key (`quota_fail_mode`, `restrict_to_anthropic_models`
+  and `federated_role_arn` among them) are not
+  in the export: they keep their values when the file is imported over the
+  profile with `--force` and take their defaults in a new profile. The
+  reference now says so; the behaviour is unchanged.
   `assets/docs/MULTI_ACCOUNT.md` cited template and source line numbers that had
   moved; it now names the parameter, statement, resource or function instead.
+  `README.md` said Claude Desktop set up with `gip cowork generate` gets the
+  "same quotas"; it now says the quota check is the same and that Claude
+  Desktop usage is not counted toward per-user budgets on that path.
+  `assets/docs/BLOG_COMPANION.md` said the Region
+  allow-list of a global profile is every commercial Region the sample lists;
+  it is the destination Regions of the model's global profile, which for some
+  models, not all, is that whole list. `assets/docs/CLI_REFERENCE.md` did not
+  list `--groups` (`-g`) for `gip quota show` and `gip quota usage`, and
+  `assets/docs/LAUNCH_STACKS.md` did not say that the guardrails template's
+  default, an empty `ModelIncludeList`, applies the guardrail to every model
+  in the account and Region; both do now.
+
+- **No "/ 0 tokens" line in quota messages for a dollar budget.** When a policy
+  has a dollar budget and no monthly token limit, the quota API reports the
+  token limit as 0, and credential-process (Python and Go) printed
+  `Monthly: 1,234,567 / 0 tokens (0.0%)` under the block message, and in the
+  80% and 90% warning of a policy that also has a daily token limit (a dollar
+  budget alone raises no such warning); the browser quota page drew a monthly
+  token bar against 0.
+  Those lines and the bar now appear only for a token limit above 0; the block
+  message keeps its dollar figures. The Python client also printed a token limit
+  from the quota API as `1,000,000.0 tokens`; it now prints `1,000,000 tokens`,
+  as Go does. `gip quota import --dry-run` prints `Would create:` and
+  `Would update:` (was `Would Created:` and `Would Updated:`). The emergency
+  procedure in `RUNBOOKS.md` re-set the default policy with a token limit; it
+  now gives the dollar-budget command first and says which to use for which
+  default. The quota API response is unchanged. Unit-tested. Run live in one
+  configuration (LIVE_VALIDATION LV-20: the Go credential-process on macOS
+  arm64, a dollar budget in `block` mode): the block message kept its dollar
+  figures, with no `Current Usage` section and no "/ 0 tokens" line. Not
+  live-tested: the 80% and 90% warnings, the browser quota page, the Python
+  client, `gip quota import --dry-run` and `RUNBOOKS.md`.
+
+- **`gip package` no longer tells a sidecar profile to deploy the central
+  collector.** For a profile with `monitoring_mode: sidecar`, the packaging
+  check printed `Monitoring enabled but no otel_collector_endpoint configured.
+  Run 'gip deploy monitoring' first.`, although sidecar mode sends client
+  telemetry through the collector on each machine, needs no endpoint, and
+  `gip deploy monitoring` refuses a sidecar profile. The warning is now given
+  only for central monitoring, which is also the mode of a profile without
+  `monitoring_mode`. The README and `COMPONENTS.md` stack tables, the upgrade
+  order in `RUNBOOKS.md`, the troubleshooting row about a missing endpoint and
+  the IAM Identity Center guide's list of what `gip deploy` deploys now say
+  that the monitoring (collector) stack is for central mode only.
+  Unit-tested; not live-tested. No upgrade action.
 
 ### Known limitations
 
 - **`gip status` on Windows reports the local sidecar collector as not
   installed.** It looks for `~/gip/otelcol` without the `.exe` suffix. The
   collector itself starts and exports; `Get-Process otelcol` shows it.
+- **With `credential_storage: session`, a new Claude Code session does not
+  re-check the quota.** credential-process writes the credentials to
+  `~/.aws/credentials`, and an AWS SDK uses the keys there without running it,
+  so a block takes effect only when something runs credential-process for the
+  profile. In the run recorded as LIVE_VALIDATION LV-20 (sidecar monitoring),
+  the first prompt after a block was answered, and the block took effect when
+  the sidecar collector ran credential-process for its own profile. By the
+  code and not run: without a sidecar, a blocked user keeps working until those
+  credentials expire. A lower `max_session_duration` shortens that; with
+  `credential_storage: keyring`, a new session runs credential-process (by the
+  code; not live-tested). See `QUOTA_MONITORING.md` (Periodic Quota Re-Check).
+- **`gip quota usage` and the quota alerts show the client figure.** With
+  server-side metering in `max` mode, a block is decided on the higher of the
+  client and the server figure, so a user can be blocked while
+  `gip quota usage` shows less than the limit, or nothing for a user with no
+  client telemetry; the quota monitor's alerts use the client figure too. In
+  the run recorded as LIVE_VALIDATION LV-20 it showed 2,937% for a block at
+  11,077%, and $0.00 for a block at 221%. The enforced figure is in the block
+  message, which credential-process prints and `gip validate --quota` repeats,
+  for a user over a blocking limit.
+- **Sidecar mode: a new user's first short session can be missing from client
+  telemetry.** Observed once in a test deployment: a 13-second first session
+  after the package was installed ended 2 seconds before the user's collector
+  started, and none of its client telemetry arrived, so neither the metrics nor
+  the quota monitor saw it; the next session arrived complete, and server-side
+  metering counted the calls of both. From a reading of the code, not traced at
+  run time: the telemetry headers helper starts the collector in the background
+  and does not wait for it, so a short session can finish exporting before the
+  collector listens. Later sessions need no action; a quota that must count
+  every call should use server-side metering. See the sidecar section of
+  `assets/docs/MONITORING.md`.
 
 ### Documentation
 
+- `assets/docs/COST_ESTIMATES.md` counts every CloudWatch alarm and metric of the
+  quota-monitoring and quota-metering stacks. The quota monitoring row was the
+  alert-topic key alone and is now about `$1.40` a month with default
+  parameters (four standard alarms, `$0.40`, and the `$1.00` key); the metering
+  row rises from `$0.40` to `$0.50` a Region (five standard alarms; the
+  bedrock-mantle Metrics Insights alarm is still excluded) and from about
+  `$0.003` to about `$0.30` per user a month, for the `MeteringDrift` metric
+  that the quota monitor publishes for each metered user. Each row says which
+  configuration its figure is for, the CloudWatch rates are cited with their
+  date, and the note under the scenario tables says what to add to them.
+- `assets/docs/RESOURCE_INVENTORY.md` and `QUOTA_MONITORING.md` name the
+  unknown-model alarms by logical ID (`QuotaMonitorUnknownModelAlarm`,
+  `MeteringUnknownModelAlarm`), with what each means when it fires and what to
+  do; the metering stack's note counted five alarms where it has six.
+- The credential-flow diagram's Amazon Bedrock note covers Global inference
+  profiles: a request may be processed in other Regions of the geography or,
+  for a Global profile, in any supported commercial Region. The README alt text
+  describes the note.
+- Under the module-selection screenshot (README and `CONSOLE.md`), one sentence
+  says that the Bedrock Guardrails card now describes the enforcement as
+  covering the models the profile configures, until the screenshot is retaken.
+- The generic OIDC provider guide describes the thumbprint-list case as what
+  `gip deploy auth` handles: IAM refuses to remove an OIDC provider's
+  thumbprint list, so the command reads the current list and passes it back
+  unchanged. The guide no longer calls this verified live; `LIVE_VALIDATION.md`
+  has no entry for it.
+- `HARDENING_REVIEW.md` says that no GitHub workflow of this repository runs
+  the strict documentation build, which is run locally, and that its file and
+  line citations give the code as it was when each finding was written.
+- ADR-0012, ADR-0017, ADR-0019, ADR-0023, ADR-0031 and the ADR index spell out
+  labels a reader outside the project could not resolve: how the options were
+  reviewed, parity with the per-user memory of Anthropic's own Claude apps, the
+  data protection impact assessment, and the repository owner. ADR-0019 maps
+  its deferred items B1 to B6 onto the known limitations L1 to L6 of
+  `MULTI_ACCOUNT.md`. No decision, status or date changes.
+- The Decisions section of the documentation site lists every ADR; ADR-0028,
+  ADR-0029 and ADR-0031 to ADR-0037 were reachable only from the index page.
+- The security hooks' configuration note and README state the license the same
+  way: the author contributed this copy under MIT-0, the license of this
+  repository, while the original source is Apache-2.0. The note had said MIT.
 - The README's comparison with Claude Apps Gateway lists what the gateway does
   not include today, without speculating on its future.
 - `APPS_GATEWAY.md` covers Amazon Cognito as the gateway's identity provider:

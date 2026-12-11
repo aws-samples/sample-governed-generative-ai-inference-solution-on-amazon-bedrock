@@ -1975,6 +1975,27 @@ class MultiProviderAuth:
                 return {"allowed": False, "reason": "error", "message": f"Quota check failed: {e}"}
             return {"allowed": True, "reason": "error"}
 
+    @staticmethod
+    def _token_usage_lines(usage: dict | None) -> list[str]:
+        """The "Current Usage" lines of a quota response, one per token limit that is set.
+
+        A cost-only policy has no token limit and the quota API reports it as 0; a line such as
+        "Monthly: 1,234 / 0 tokens" would read as a zero allowance, so such a limit gets no line.
+        The API serialises the stored limits as floats (1000000.0), so the counts print as integers.
+        Called through the class so that it also runs on test doubles of MultiProviderAuth.
+        """
+        usage = usage or {}
+        lines = []
+        for label, used, limit, percent in (
+            ("Monthly", "monthly_tokens", "monthly_limit", "monthly_percent"),
+            ("Daily", "daily_tokens", "daily_limit", "daily_percent"),
+        ):
+            if used in usage and usage.get(limit):
+                lines.append(
+                    f"  {label}: {int(usage[used]):,} / {int(usage[limit]):,} tokens ({usage.get(percent, 0):.1f}%)"
+                )
+        return lines
+
     def _handle_quota_blocked(self, quota_result: dict) -> int:
         """Handle blocked quota by displaying user-friendly message.
 
@@ -1995,21 +2016,18 @@ class MultiProviderAuth:
 
         print(f"\n{message}\n", file=sys.stderr)
 
-        if usage:
+        usage_lines = MultiProviderAuth._token_usage_lines(usage)
+        if usage_lines:
             print("Current Usage:", file=sys.stderr)
-            if "monthly_tokens" in usage and "monthly_limit" in usage:
-                print(
-                    f"  Monthly: {usage['monthly_tokens']:,} / {usage['monthly_limit']:,} tokens ({usage.get('monthly_percent', 0):.1f}%)",
-                    file=sys.stderr,
-                )
-            if "daily_tokens" in usage and "daily_limit" in usage:
-                print(
-                    f"  Daily: {usage['daily_tokens']:,} / {usage['daily_limit']:,} tokens ({usage.get('daily_percent', 0):.1f}%)",
-                    file=sys.stderr,
-                )
+            for line in usage_lines:
+                print(line, file=sys.stderr)
 
         if policy:
-            print(f"\nPolicy: {policy.get('type', 'unknown')}:{policy.get('identifier', 'unknown')}", file=sys.stderr)
+            # The message line already ends in a blank line when there is no usage section.
+            gap = "\n" if usage_lines else ""
+            print(
+                f"{gap}Policy: {policy.get('type', 'unknown')}:{policy.get('identifier', 'unknown')}", file=sys.stderr
+            )
 
         print("\nTo request an unblock, contact your administrator.", file=sys.stderr)
         print("=" * 60 + "\n", file=sys.stderr)
@@ -2170,20 +2188,23 @@ class MultiProviderAuth:
             <h1>{status_emoji} {status_text}</h1>
         </div>
         <div class="content">
+            {
+                ""
+                if not monthly_limit
+                else f'''
             <div class="usage-section">
                 <div class="usage-label">
                     <span>Monthly Usage</span>
-                    <span class="usage-value">{format_tokens(monthly_tokens)} / {format_tokens(monthly_limit)} ({
-                monthly_percent:.1f}%)</span>
+                    <span class="usage-value">{format_tokens(monthly_tokens)} / {format_tokens(monthly_limit)} ({monthly_percent:.1f}%)</span>
                 </div>
                 <div class="progress-bar">
-                    <div class="progress-fill" style="width: {min(monthly_percent, 100)}%; background: {
-                monthly_bar_color
-            };">
+                    <div class="progress-fill" style="width: {min(monthly_percent, 100)}%; background: {monthly_bar_color};">
                         {monthly_percent:.0f}%
                     </div>
                 </div>
             </div>
+            '''
+            }
             {
                 ""
                 if not daily_limit
@@ -2276,17 +2297,8 @@ class MultiProviderAuth:
         print("QUOTA WARNING", file=sys.stderr)
         print("=" * 60, file=sys.stderr)
 
-        if usage:
-            if "monthly_tokens" in usage and "monthly_limit" in usage:
-                print(
-                    f"  Monthly: {usage['monthly_tokens']:,} / {usage['monthly_limit']:,} tokens ({monthly_percent:.1f}%)",
-                    file=sys.stderr,
-                )
-            if "daily_tokens" in usage and "daily_limit" in usage:
-                print(
-                    f"  Daily: {usage['daily_tokens']:,} / {usage['daily_limit']:,} tokens ({daily_percent:.1f}%)",
-                    file=sys.stderr,
-                )
+        for line in MultiProviderAuth._token_usage_lines(usage):
+            print(line, file=sys.stderr)
 
         print("=" * 60 + "\n", file=sys.stderr)
 

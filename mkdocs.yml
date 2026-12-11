@@ -157,3 +157,13 @@ nav:
     - 0024 Harness MCP wiring: adr/0024-harness-mcp-wiring.md
     - 0025 Verified telemetry OIDC bearer: adr/0025-verified-telemetry-oidc-bearer.md
     - 0026 Account-local inference cell state: adr/0026-account-local-inference-cell-state.md
+    - 0028 Discard quota Lambda sizing: adr/0028-discard-quota-lambda-sizing.md
+    - 0029 Agent Registry GA API migration: adr/0029-agent-registry-api-migration.md
+    - 0031 Defer live AWS validation: adr/0031-defer-live-aws-validation.md
+    - 0032 Gateway spend posture in a PostgreSQL outage: adr/0032-defer-gateway-fail-open-spend-enforcement.md
+    - 0033 Plugin ZIP delivery stays non-default: adr/0033-defer-cowork-plugin-zip-delivery.md
+    - 0034 Single-attempt fail-closed quota checks: adr/0034-single-attempt-quota-fail-closed.md
+    - 0035 Mirror the upstream Claude Apps Gateway: adr/0035-mirror-upstream-claude-apps-gateway.md
+    - 0036 Verified fetch of the gateway source: adr/0036-verified-fetch-claude-apps-gateway.md
+    - 0037 OpenAI models on bedrock-runtime: adr/0037-openai-models-on-bedrock-runtime.md
+    - 0038 Guardrail scope is an explicit choice: adr/0038-guardrail-scope-explicit-choice.md

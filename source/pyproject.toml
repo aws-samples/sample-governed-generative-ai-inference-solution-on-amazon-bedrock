@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "governed-inference-platform"
-version = "2.5.2"
+version = "2.6.0"
 description = "Deploy and manage a governed AI inference platform on Amazon Bedrock"
 authors = ["Governed Inference Platform Team <gip@example.com>"]
 readme = "../README.md"

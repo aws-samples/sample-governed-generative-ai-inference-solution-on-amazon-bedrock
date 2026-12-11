@@ -22,6 +22,18 @@ from governed_inference_platform.cli.utils.cowork_3p import (
 from governed_inference_platform.config import Config
 from governed_inference_platform.models import get_source_region_for_profile
 
+# Printed by `gip cowork generate` and by `gip init` when Claude Desktop support is enabled: both configure
+# Desktop to get credentials from credential-process. It prints whether quota is on or off, so each clause must
+# hold in both cases; sign-in type none has no per-user identity, so no per-user budgets, and gets no note. Keep
+# it to what assets/docs/COWORK_3P.md and assets/docs/LIVE_VALIDATION.md support.
+DESKTOP_QUOTA_NOTICE = (
+    "Claude Desktop usage is not counted toward per-user budgets on the credential-process path. "
+    "When quotas are enabled, the quota is checked when Desktop's credentials are refreshed, but Desktop usage "
+    "is not added to the user's total. To count it per user, use server-side metering in max mode (with Direct "
+    "STS federation and SessionNameBinding=email) or the Claude apps gateway (not live-tested with Claude "
+    "Desktop for either). See assets/docs/COWORK_3P.md."
+)
+
 
 class CoworkGenerateCommand(Command):
     """
@@ -166,6 +178,9 @@ class CoworkGenerateCommand(Command):
         console.print(f"\n[bold green]Generated {len(generated)} file(s) in {output_dir}/[/bold green]")
         for f in generated:
             console.print(f"  • {f}")
+
+        if profile.effective_auth_type != "none":
+            console.print(f"\n[yellow]Note:[/yellow] {DESKTOP_QUOTA_NOTICE}")
 
         console.print("\n[bold]Next steps:[/bold]")
         console.print("  Paths contain __GIP_HOME__: don't push .mobileconfig or .reg unchanged.")

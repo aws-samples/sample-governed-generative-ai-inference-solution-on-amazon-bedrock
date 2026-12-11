@@ -50,8 +50,11 @@ def validate_profile_for_packaging(profile) -> list[ValidationError]:
                 )
             )
 
-    # Monitoring consistency
-    if getattr(profile, "monitoring_enabled", False):
+    # Monitoring consistency. Central monitoring sends telemetry to a collector endpoint (the one
+    # `gip deploy monitoring` creates); a profile without monitoring_mode is central. Sidecar monitoring
+    # sends through the collector on each machine and needs no endpoint. Any mode other than sidecar is
+    # checked, as the package's telemetry settings treat it as central.
+    if getattr(profile, "monitoring_enabled", False) and getattr(profile, "monitoring_mode", "central") != "sidecar":
         endpoint = getattr(profile, "otel_collector_endpoint", None)
         if not endpoint:
             errors.append(

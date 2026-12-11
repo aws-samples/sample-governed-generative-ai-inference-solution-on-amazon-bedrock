@@ -247,13 +247,35 @@ delete that record to revoke early.
 
 - **Fine-grained policies enabled**: switch policies to alert-only (no
   redeploy needed; takes effect on the next credential refresh). Check the
-  current limits first with `gip quota list`, then re-set the default with
-  enforcement switched to alert (`--monthly-limit` is required):
+  default policy first with `poetry run gip quota list --type default`, then
+  re-set it with the same limits and enforcement switched to alert, in the
+  form that matches its Monthly column:
 
-  ```bash
-  poetry run gip quota set-default --monthly-limit 300M \
-    --enforcement alert --daily-enforcement alert
-  ```
+  - **A dollar amount** such as `$50.00 (estimate)`: the default is a dollar
+    budget, which `gip init` sets up unless you chose token limits
+    (`quota_limit_type: cost` in the profile). Re-set the budget:
+
+    ```bash
+    poetry run gip quota set-default --monthly-usd 50 \
+      --enforcement alert --daily-enforcement alert
+    ```
+
+    This form replaces the default's limits: add `--daily-usd <amount>` when
+    the Daily column shows a dollar amount, or that daily budget is removed.
+
+  - **A token count** such as `300,000,000 tokens`: the default is a token
+    limit (`quota_limit_type: token` in the profile). Re-set the limit:
+
+    ```bash
+    poetry run gip quota set-default --monthly-tokens 300M \
+      --enforcement alert --daily-enforcement alert
+    ```
+
+  Use the amounts the list shows. The two forms are not interchangeable: the
+  token form adds a token limit to a dollar default, and the dollar form
+  replaces a token default's limits with a budget. User and group policies
+  keep their own enforcement; re-set any in `block` mode the same way with
+  `gip quota set-user` or `gip quota set-group`.
 
 - **Environment-default deployments** (no fine-grained policies): enforcement
   comes from the stack parameters `MonthlyEnforcementMode` /
@@ -280,7 +302,7 @@ poetry run gip test --quota-only   # quota API, policies, usage capture
    ```bash
    poetry run gip deploy auth
    poetry run gip deploy networking    # central monitoring mode only
-   poetry run gip deploy monitoring
+   poetry run gip deploy monitoring    # central monitoring mode only
    poetry run gip deploy dashboard
    poetry run gip deploy analytics     # if enabled
    poetry run gip deploy quota         # if enabled
